@@ -1,0 +1,36 @@
+package com.example.auraenglish.core.session
+
+import android.content.Context
+
+class SessionManager(context: Context){
+    private val prefs = context.applicationContext.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+
+    fun saveSession(uid: String, username: String, email: String, role: String){
+        prefs.edit()
+            .putString(KEY_UID, uid)
+            .putString(KEY_USERNAME, username)
+            .putString(KEY_EMAIL, email)
+            .putString(KEY_ROLE, role)
+            .apply()
+    }
+
+    fun getUid(): String? = prefs.getString(KEY_UID, null)
+    fun getUsername(): String = prefs.getString(KEY_USERNAME, "").orEmpty()
+    fun getEmail(): String = prefs.getString(KEY_EMAIL, "").orEmpty()
+    fun getRole(): String = prefs.getString(KEY_ROLE, ROLE_USER).orEmpty()
+    fun isAdmin(): Boolean = getRole().equals(ROLE_ADMIN, ignoreCase = true)
+
+    fun clearSession(){
+        prefs.edit().clear().apply()
+    }
+
+    companion object {
+        private const val PREF_NAME = "aura_english_session"
+        private const val KEY_UID = "uid"
+        private const val KEY_USERNAME = "username"
+        private const val KEY_EMAIL = "email"
+        private const val KEY_ROLE = "role"
+        const val ROLE_USER = "USER"
+        const val ROLE_ADMIN = "ADMIN"
+    }
+}
