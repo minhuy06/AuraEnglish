@@ -28,6 +28,7 @@ abstract class BaseOtpActivity : AppCompatActivity() {
     @get:StringRes protected abstract val primaryActionRes: Int
     @get:StringRes protected abstract val secondaryActionRes: Int
     protected open val secondaryResendsCode: Boolean = false
+    protected open val useEmailLinkMode: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,12 +42,20 @@ abstract class BaseOtpActivity : AppCompatActivity() {
         binding.authHeader.bind(this, logo, titleRes, subtitleRes)
         binding.btnOtpPrimary.setText(primaryActionRes)
         binding.tvOtpSecondary.setText(secondaryActionRes)
-        binding.tvOtpSentTo.text = getString(R.string.auth_code_sent_fmt, email)
+        if (useEmailLinkMode) {
+            binding.layoutOtpBoxes.visibility = View.GONE
+            binding.tvOtpLabel.setText(R.string.auth_verify_link_label)
+            binding.tvOtpSentTo.text = getString(R.string.auth_verify_link_sent_fmt, email)
+        } else {
+            binding.tvOtpSentTo.text = getString(R.string.auth_code_sent_fmt, email)
+        }
 
         otpController = OtpInputController(otpInputs()) {
             binding.tvOtpError.visibility = View.GONE
         }
-        binding.btnOtpPrimary.setOnClickDebounced { submitCode() }
+        binding.btnOtpPrimary.setOnClickDebounced {
+            if (useEmailLinkMode) onPrimaryLinkAction() else submitCode()
+        }
         binding.tvOtpSecondary.setOnClickDebounced {
             if (secondaryResendsCode) resendCode() else onSecondaryAction()
         }
@@ -92,12 +101,17 @@ abstract class BaseOtpActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun resendCode() {
+    protected open fun resendCode() {
         otpController.clear()
         showToast(getString(R.string.auth_code_resent))
         startCountdown()
     }
 
+    protected fun restartCountdown() {
+        startCountdown()
+    }
+
+    protected open fun onPrimaryLinkAction() = Unit
     protected abstract fun onCodeAccepted(email: String)
     protected open fun onSecondaryAction() = Unit
 

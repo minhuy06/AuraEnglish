@@ -31,6 +31,7 @@
         app:layout_constraintTop_toTopOf="parent">
 
         <TextView
+            android:id="@+id/tvOtpLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:fontFamily="@font/be_vietnam_pro_bold"
@@ -48,6 +49,7 @@
             android:textSize="11sp" />
 
         <LinearLayout
+            android:id="@+id/layoutOtpBoxes"
             android:layout_width="match_parent"
             android:layout_height="54dp"
             android:layout_marginTop="14dp"

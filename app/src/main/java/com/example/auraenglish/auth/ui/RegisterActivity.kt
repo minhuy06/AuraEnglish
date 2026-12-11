@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import com.example.auraenglish.R
 import com.example.auraenglish.auth.AuthContract
@@ -13,11 +14,16 @@ import com.example.auraenglish.auth.utils.clearErrorWhenTyping
 import com.example.auraenglish.auth.utils.inputValue
 import com.example.auraenglish.auth.utils.showValidationError
 import com.example.auraenglish.auth.validator.AuthFormValidator
+import com.example.auraenglish.auth.viewmodel.AuthViewModel
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityAuthRegisterBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
+import com.example.auraenglish.practice.utils.showToast
 
 class RegisterActivity : AppCompatActivity() {
     private lateinit var binding: ActivityAuthRegisterBinding
+    private val viewModel: AuthViewModel by viewModels()
+    private var pendingEmail: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +34,7 @@ class RegisterActivity : AppCompatActivity() {
         binding.authHeader.bind(this, "+", R.string.auth_register_title, R.string.auth_register_subtitle)
         setupInputs()
         setupActions()
+        observeViewModel()
     }
 
     private fun setupInputs() = with(binding) {
@@ -49,9 +56,12 @@ class RegisterActivity : AppCompatActivity() {
     }
 
     private fun submitRegistration() = with(binding) {
-        val nameError = AuthFormValidator.validateName(edtRegisterName.inputValue())
-        val emailError = AuthFormValidator.validateEmail(edtRegisterEmail.inputValue())
+        val fullName = edtRegisterName.inputValue().trim()
+        val email = edtRegisterEmail.inputValue().trim()
         val password = edtRegisterPassword.inputValue()
+
+        val nameError = AuthFormValidator.validateName(fullName)
+        val emailError = AuthFormValidator.validateEmail(email)
         val passwordError = AuthFormValidator.validateStrongPassword(password)
         val confirmationError = AuthFormValidator.validateConfirmation(
             password,
@@ -77,9 +87,30 @@ class RegisterActivity : AppCompatActivity() {
             return@with
         }
 
-        startActivity(
-            Intent(this@RegisterActivity, VerifyEmailActivity::class.java)
-                .putExtra(AuthContract.EXTRA_EMAIL, edtRegisterEmail.inputValue().trim())
-        )
+        pendingEmail = email
+        viewModel.register(fullName, email, password)
+    }
+
+    private fun observeViewModel() {
+        viewModel.registerState.observe(this) { state ->
+            when (state) {
+                is UiState.Loading -> {
+                    binding.btnRegister.isEnabled = false
+                }
+                is UiState.Success -> {
+                    binding.btnRegister.isEnabled = true
+                    startActivity(
+                        Intent(this, VerifyEmailActivity::class.java)
+                            .putExtra(AuthContract.EXTRA_EMAIL, state.data.email.ifBlank { pendingEmail })
+                    )
+                    finish()
+                }
+                is UiState.Error -> {
+                    binding.btnRegister.isEnabled = true
+                    showToast(state.message)
+                }
+                UiState.Idle -> Unit
+            }
+        }
     }
 }

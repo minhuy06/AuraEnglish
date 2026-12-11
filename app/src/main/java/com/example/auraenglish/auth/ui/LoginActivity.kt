@@ -3,10 +3,13 @@ package com.example.auraenglish.auth.ui
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import com.example.auraenglish.R
 import com.example.auraenglish.admin.ui.AdminCourseManageActivity
+import com.example.auraenglish.auth.AuthContract
 import com.example.auraenglish.auth.data.AuthAccountData
+import com.example.auraenglish.auth.utils.AuthNavigator
 import com.example.auraenglish.auth.utils.applyAuthInsets
 import com.example.auraenglish.auth.utils.bind
 import com.example.auraenglish.auth.utils.clearErrorWhenTyping
@@ -14,13 +17,16 @@ import com.example.auraenglish.auth.utils.inputValue
 import com.example.auraenglish.auth.utils.showValidationError
 import com.example.auraenglish.auth.validator.AuthFormValidator
 import com.example.auraenglish.auth.validator.AuthValidationError
-import com.example.auraenglish.dashboard.ui.DashboardHomeActivity
+import com.example.auraenglish.auth.viewmodel.AuthViewModel
+import com.example.auraenglish.core.model.UiState
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityAuthLoginBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
 
 class LoginActivity : AppCompatActivity() {
     private lateinit var binding: ActivityAuthLoginBinding
+    private val viewModel: AuthViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,6 +37,7 @@ class LoginActivity : AppCompatActivity() {
         binding.authHeader.bind(this, "A", R.string.auth_login_title, R.string.auth_login_subtitle)
         setupInputs()
         setupActions()
+        observeViewModel()
     }
 
     private fun setupInputs() = with(binding) {
@@ -63,12 +70,20 @@ class LoginActivity : AppCompatActivity() {
         val email = edtLoginEmail.inputValue().trim()
         val password = edtLoginPassword.inputValue().trim()
 
+        // Giữ nguyên luồng Admin tạm thời theo yêu cầu nhóm
         if (AuthAccountData.isAdmin(email, password)) {
+            SessionManager(this@LoginActivity).saveSession(
+                uid = "local_admin",
+                username = "admin",
+                email = AuthAccountData.ADMIN_ACCOUNT.email,
+                role = SessionManager.ROLE_ADMIN
+            )
             showToast(getString(R.string.auth_admin_login_success))
             startActivity(
                 Intent(this@LoginActivity, AdminCourseManageActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             )
+            finish()
             return@with
         }
 
@@ -90,10 +105,41 @@ class LoginActivity : AppCompatActivity() {
         when {
             emailError != null -> edtLoginEmail.requestFocus()
             passwordError != null -> edtLoginPassword.requestFocus()
-            else -> {
+            else -> viewModel.login(email, password)
+        }
+    }
+
+    private fun observeViewModel() {
+        viewModel.loginState.observe(this) { state ->
+            when (state) {
+                is UiState.Loading -> {
+                    binding.btnLogin.isEnabled = false
+                    binding.btnGoogle.isEnabled = false
+                }
+                is UiState.Success -> {
+                    binding.btnLogin.isEnabled = true
+                    binding.btnGoogle.isEnabled = true
+                    AuthNavigator.navigateAfterAuth(this, state.data)
+                }
+                is UiState.Error -> {
+                    binding.btnLogin.isEnabled = true
+                    binding.btnGoogle.isEnabled = true
+                    showToast(state.message)
+                }
+                UiState.Idle -> {
+                    binding.btnLogin.isEnabled = true
+                    binding.btnGoogle.isEnabled = true
+                }
+            }
+        }
+
+        viewModel.unverifiedEmailEvent.observe(this) { unverifiedEmail ->
+            if (!unverifiedEmail.isNullOrBlank()) {
+                viewModel.consumeUnverifiedEmailEvent()
+                showToast("Tài khoản chưa xác minh email. Vui lòng kiểm tra hộp thư.")
                 startActivity(
-                    Intent(this@LoginActivity, DashboardHomeActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    Intent(this, VerifyEmailActivity::class.java)
+                        .putExtra(AuthContract.EXTRA_EMAIL, unverifiedEmail)
                 )
             }
         }
