@@ -17,7 +17,7 @@ class DashboardStoreAdapter(
 
     object Diff : DiffUtil.ItemCallback<DashStoreItem>() {
         override fun areItemsTheSame(oldItem: DashStoreItem, newItem: DashStoreItem) =
-            oldItem.index == newItem.index
+            oldItem.id.ifBlank { oldItem.index } == newItem.id.ifBlank { newItem.index }
 
         override fun areContentsTheSame(oldItem: DashStoreItem, newItem: DashStoreItem) =
             oldItem == newItem

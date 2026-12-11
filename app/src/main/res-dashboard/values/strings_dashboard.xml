@@ -56,6 +56,7 @@
     <string name="dash_store_all">Tất cả</string>
     <string name="dash_store_owned">Đã mua</string>
     <string name="dash_store_not_owned">Chưa mua</string>
+    <string name="dash_store_empty">Chưa có bộ đề đang bán</string>
     <string name="dash_buy">Mua</string>
     <string name="dash_practice_cta">Vào luyện</string>
     <string name="dash_price_fmt">%1$sđ</string>
