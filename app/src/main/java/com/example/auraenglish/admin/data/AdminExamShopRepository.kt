@@ -2,6 +2,7 @@ package com.example.auraenglish.admin.data
 
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
@@ -82,5 +83,98 @@ class AdminExamShopRepository {
             .mapIndexed { idx, item ->
                 item.copy(index = (idx + 1).toString().padStart(2, '0'))
             }
+    }
+
+    // Thêm mới bộ đề thi lên Firestore
+    suspend fun createExamSet(
+        title: String,
+        isPaid: Boolean,
+        price: Long,
+        examCount: Int,
+        questionCount: Int,
+        description: String,
+        questionIds: List<String> = emptyList()
+    ): Result<String> {
+        return try {
+            val docRef = collection.document()
+            val normalizedPrice = if (isPaid) price.coerceAtLeast(0L) else 0L
+            val normalizedQCount = if (questionIds.isNotEmpty()) questionIds.size else questionCount.coerceAtLeast(0)
+            val model = ExamSetUiModel(
+                id = docRef.id,
+                title = title.trim(),
+                description = description.trim(),
+                isPaid = isPaid,
+                price = normalizedPrice,
+                status = ExamShopStatus.SELLING,
+                examCount = examCount.coerceAtLeast(0),
+                questionCount = normalizedQCount,
+                questionIds = questionIds
+            )
+            docRef.set(model.toFirestoreMap(isNew = true)).await()
+            Result.success(docRef.id)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Chỉnh sửa thông tin bộ đề thi
+    suspend fun updateExamSet(
+        examId: String,
+        title: String,
+        examCount: Int,
+        questionCount: Int,
+        description: String
+    ): Result<Unit> {
+        return try {
+            val updates = mapOf<String, Any>(
+                ExamSetUiModel.FIELD_TITLE to title.trim(),
+                ExamSetUiModel.FIELD_EXAM_COUNT to examCount.coerceAtLeast(0),
+                ExamSetUiModel.FIELD_QUESTION_COUNT to questionCount.coerceAtLeast(0),
+                ExamSetUiModel.FIELD_DESCRIPTION to description.trim(),
+                ExamSetUiModel.FIELD_UPDATED_AT to Timestamp.now()
+            )
+            collection.document(examId).update(updates).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Cập nhật giá bán & mô tả cho bộ đề trả phí
+    suspend fun updatePriceAndInfo(
+        examId: String,
+        price: Long,
+        description: String
+    ): Result<Unit> {
+        return try {
+            val updates = mapOf<String, Any>(
+                ExamSetUiModel.FIELD_PRICE to price.coerceAtLeast(0L),
+                ExamSetUiModel.FIELD_DESCRIPTION to description.trim(),
+                ExamSetUiModel.FIELD_UPDATED_AT to Timestamp.now()
+            )
+            collection.document(examId).update(updates).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Gán danh sách câu hỏi vào bộ đề và cập nhật số lượng câu hỏi
+    suspend fun assignQuestions(
+        examId: String,
+        questionIds: List<String>
+    ): Result<Unit> {
+        return try {
+            val distinctIds = questionIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            val updates = mapOf<String, Any>(
+                ExamSetUiModel.FIELD_QUESTION_IDS to distinctIds,
+                ExamSetUiModel.FIELD_QUESTION_COUNT to distinctIds.size,
+                ExamSetUiModel.FIELD_UPDATED_AT to Timestamp.now()
+            )
+            collection.document(examId).update(updates).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }
