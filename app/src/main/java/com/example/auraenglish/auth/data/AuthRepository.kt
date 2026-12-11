@@ -5,6 +5,8 @@ import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
 import com.example.auraenglish.core.model.UserProfile
 import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
+import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
@@ -101,6 +103,76 @@ class AuthRepository {
             Result.failure(Exception(FirebaseErrorMapper.toUserMessage(e, "Đăng nhập thất bại.")))
         }
     }
+
+    /**
+     * Đăng nhập Admin và tự động seed tài khoản Admin mặc định lên Firebase Auth + Firestore nếu chưa tồn tại.
+     */
+    suspend fun loginOrSeedDefaultAdmin(): Result<UserProfile> {
+        val adminEmail = AuthAccountData.ADMIN_ACCOUNT.email
+        val adminPassword = AuthAccountData.ADMIN_ACCOUNT.password
+        return try {
+            val firebaseUser = try {
+                auth.signInWithEmailAndPassword(adminEmail, adminPassword).await().user
+            } catch (e: Exception) {
+                if (e is FirebaseAuthInvalidUserException || e is FirebaseAuthInvalidCredentialsException) {
+                    auth.createUserWithEmailAndPassword(adminEmail, adminPassword).await().user
+                } else {
+                    throw e
+                }
+            } ?: return Result.failure(IllegalStateException("Không thể khởi tạo tài khoản Admin."))
+
+            val docRef = usersCollection.document(firebaseUser.uid)
+            val snapshot = docRef.get().await()
+            val profile = if (snapshot.exists()) {
+                val existing = snapshot.toObject(UserProfile::class.java)?.copy(uid = firebaseUser.uid)
+                if (existing != null && !existing.isAdmin()) {
+                    docRef.update(
+                        mapOf(
+                            "role" to UserProfile.ROLE_ADMIN,
+                            "isVerified" to true,
+                            "onboardingCompleted" to true
+                        )
+                    ).await()
+                    existing.copy(
+                        role = UserProfile.ROLE_ADMIN,
+                        isVerified = true,
+                        onboardingCompleted = true
+                    )
+                } else {
+                    existing ?: createDefaultAdminProfile(firebaseUser.uid).also {
+                        docRef.set(it.toMap()).await()
+                    }
+                }
+            } else {
+                createDefaultAdminProfile(firebaseUser.uid).also {
+                    docRef.set(it.toMap()).await()
+                }
+            }
+
+            if (profile.isLocked()) {
+                auth.signOut()
+                return Result.failure(AccountLockedException())
+            }
+
+            Result.success(profile)
+        } catch (e: AccountLockedException) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Exception(FirebaseErrorMapper.toUserMessage(e, "Đăng nhập Admin thất bại.")))
+        }
+    }
+
+    private fun createDefaultAdminProfile(uid: String): UserProfile = UserProfile(
+        uid = uid,
+        username = "admin",
+        email = AuthAccountData.ADMIN_ACCOUNT.email,
+        fullName = AuthAccountData.ADMIN_ACCOUNT.fullName,
+        role = UserProfile.ROLE_ADMIN,
+        status = UserProfile.STATUS_ACTIVE,
+        isVerified = true,
+        onboardingCompleted = true,
+        createdAt = Timestamp.now()
+    )
 
     suspend fun loginWithGoogle(idToken: String): Result<UserProfile> {
         return try {

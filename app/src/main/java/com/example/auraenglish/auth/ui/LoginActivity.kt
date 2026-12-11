@@ -111,20 +111,9 @@ class LoginActivity : AppCompatActivity() {
         val email = edtLoginEmail.inputValue().trim()
         val password = edtLoginPassword.inputValue().trim()
 
-        // Giữ nguyên luồng Admin tạm thời theo yêu cầu nhóm
+        // Seed & đăng nhập tài khoản Admin mặc định trên Firebase Auth + Firestore
         if (AuthAccountData.isAdmin(email, password)) {
-            SessionManager(this@LoginActivity).saveSession(
-                uid = "local_admin",
-                username = "admin",
-                email = AuthAccountData.ADMIN_ACCOUNT.email,
-                role = SessionManager.ROLE_ADMIN
-            )
-            showToast(getString(R.string.auth_admin_login_success))
-            startActivity(
-                Intent(this@LoginActivity, AdminCourseManageActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            )
-            finish()
+            viewModel.loginDefaultAdmin()
             return@with
         }
 

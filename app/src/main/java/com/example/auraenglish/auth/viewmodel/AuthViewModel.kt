@@ -78,6 +78,17 @@ class AuthViewModel(
         }
     }
 
+    fun loginDefaultAdmin() {
+        _loginState.value = UiState.Loading
+        viewModelScope.launch {
+            val result = repository.loginOrSeedDefaultAdmin()
+            _loginState.value = result.fold(
+                onSuccess = { UiState.Success(it) },
+                onFailure = { UiState.Error(it.message ?: "Đăng nhập Admin thất bại.") }
+            )
+        }
+    }
+
     fun checkEmailVerification() {
         _verificationState.value = UiState.Loading
         viewModelScope.launch {
