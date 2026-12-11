@@ -52,9 +52,11 @@ class AdminExamShopActivity : AppCompatActivity() {
     private fun setupRecyclerView() {
         adapter = AdminExamShopAdapter(
             onManageQuestions = { item ->
-                dialogs.showImportQuestionsJson(item) { rawJson ->
-                    viewModel.importQuestionsJson(item.id, item.title, rawJson)
-                }
+                startActivity(
+                    android.content.Intent(this, AdminExamDetailActivity::class.java)
+                        .putExtra(AdminExamDetailActivity.EXTRA_SET_ID, item.id)
+                        .putExtra(AdminExamDetailActivity.EXTRA_SET_TITLE, item.title)
+                )
             },
             onEditPrice = { item ->
                 dialogs.showEditPrice(item) { price, desc ->

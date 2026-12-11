@@ -3,6 +3,7 @@ package com.example.auraenglish.admin.data
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
@@ -364,5 +365,243 @@ class AdminExamShopRepository {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    // ==================== QUẢN LÝ ĐỀ CON & CÂU HỎI TRONG BỘ ĐỀ ====================
+
+    private fun subExamsCol(setId: String) =
+        collection.document(setId).collection("exams")
+
+    private fun subExamQuestionsCol(setId: String, subExamId: String) =
+        subExamsCol(setId).document(subExamId).collection(FirestoreCollections.QUESTIONS)
+
+    fun observeSubExams(
+        setId: String,
+        onUpdate: (List<SubExamItem>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        return subExamsCol(setId)
+            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                val list = snapshot?.documents.orEmpty().mapNotNull { doc ->
+                    doc.data?.let { SubExamItem.fromMap(doc.id, it) }
+                }
+                onUpdate(list)
+            }
+    }
+
+    suspend fun createSubExam(
+        setId: String,
+        title: String,
+        durationMinutes: Int = 120
+    ): Result<String> {
+        return try {
+            val now = Timestamp.now()
+            val ref = subExamsCol(setId).document()
+            val batch = FirebaseProvider.db.batch()
+            batch.set(
+                ref,
+                mapOf(
+                    "title" to title.trim(),
+                    "durationMinutes" to durationMinutes.coerceAtLeast(1),
+                    "questionCount" to 0,
+                    "createdAt" to now
+                )
+            )
+            batch.update(
+                collection.document(setId),
+                mapOf(
+                    ExamSetUiModel.FIELD_EXAM_COUNT to FieldValue.increment(1),
+                    ExamSetUiModel.FIELD_UPDATED_AT to now
+                )
+            )
+            batch.commit().await()
+            Result.success(ref.id)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteSubExam(setId: String, subExamId: String): Result<Unit> {
+        return try {
+            val qDocs = subExamQuestionsCol(setId, subExamId).get().await().documents
+            val batch = FirebaseProvider.db.batch()
+            qDocs.forEach { batch.delete(it.reference) }
+            batch.delete(subExamsCol(setId).document(subExamId))
+            batch.commit().await()
+            recalcSetTotals(setId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun observeQuestions(
+        setId: String,
+        subExamId: String,
+        onUpdate: (List<ExamQuestionItem>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        return subExamQuestionsCol(setId, subExamId)
+            .orderBy("order", Query.Direction.ASCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                val list = snapshot?.documents.orEmpty().mapNotNull { doc ->
+                    doc.data?.let { ExamQuestionItem.fromMap(doc.id, it) }
+                }
+                onUpdate(list)
+            }
+    }
+
+    suspend fun deleteQuestion(setId: String, subExamId: String, questionId: String): Result<Unit> {
+        return try {
+            subExamQuestionsCol(setId, subExamId).document(questionId).delete().await()
+            val remaining = subExamQuestionsCol(setId, subExamId).get().await().size()
+            subExamsCol(setId).document(subExamId).update("questionCount", remaining).await()
+            recalcSetTotals(setId)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Parse JSON để Xem trước (Preview) trước khi lưu lên Firestore
+    fun parseQuestionsFromJson(rawJson: String): Result<List<ExamQuestionItem>> {
+        return try {
+            val trimmed = rawJson.trim()
+            val parsed = mutableListOf<ExamQuestionItem>()
+            var orderCounter = 0
+
+            fun parseOne(
+                obj: JSONObject,
+                defaultPart: Int,
+                groupId: String,
+                groupPassage: String,
+                groupImageUrl: String,
+                groupAudioUrl: String
+            ): Result<Unit> {
+                orderCounter++
+                val part = obj.optInt("part", defaultPart).coerceIn(1, 7)
+                val content = obj.optString("content", "").trim()
+                if (content.isEmpty() && part !in 1..2) {
+                    return Result.failure(IllegalArgumentException("Câu #$orderCounter (Part $part) thiếu 'content'."))
+                }
+                val optionsJson = obj.optJSONArray("options")
+                    ?: return Result.failure(IllegalArgumentException("Câu #$orderCounter thiếu 'options'."))
+                val options = (0 until optionsJson.length()).map { optionsJson.optString(it, "") }
+                val minOptions = if (part == 2) 3 else 4
+                if (options.size < minOptions) {
+                    return Result.failure(IllegalArgumentException("Câu #$orderCounter (Part $part) cần ít nhất $minOptions đáp án."))
+                }
+                parsed.add(
+                    ExamQuestionItem(
+                        part = part,
+                        order = orderCounter,
+                        groupId = groupId,
+                        content = content,
+                        options = options,
+                        correctIndex = obj.optInt("correctIndex", 0).coerceIn(0, options.lastIndex),
+                        explanation = obj.optString("explanation", "").trim(),
+                        passage = obj.optString("passage", groupPassage).trim(),
+                        imageUrl = obj.optString("imageUrl", groupImageUrl).trim(),
+                        audioUrl = obj.optString("audioUrl", groupAudioUrl).trim()
+                    )
+                )
+                return Result.success(Unit)
+            }
+
+            if (trimmed.startsWith("{")) {
+                val groups = JSONObject(trimmed).optJSONArray("groups")
+                    ?: return Result.failure(IllegalArgumentException("JSON object cần có mảng 'groups'."))
+                if (groups.length() == 0) return Result.failure(IllegalArgumentException("Mảng 'groups' rỗng."))
+                for (g in 0 until groups.length()) {
+                    val gObj = groups.getJSONObject(g)
+                    val gPart = gObj.optInt("part", 5)
+                    val gId = gObj.optString("groupId", "p${gPart}_g${g + 1}")
+                    val qArr = gObj.optJSONArray("questions")
+                        ?: return Result.failure(IllegalArgumentException("Group #${g + 1} thiếu 'questions'."))
+                    for (q in 0 until qArr.length()) {
+                        val res = parseOne(
+                            qArr.getJSONObject(q),
+                            gPart,
+                            gId,
+                            gObj.optString("passage", "").trim(),
+                            gObj.optString("imageUrl", "").trim(),
+                            gObj.optString("audioUrl", "").trim()
+                        )
+                        if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
+                    }
+                }
+            } else {
+                val arr = JSONArray(trimmed)
+                if (arr.length() == 0) return Result.failure(IllegalArgumentException("Mảng JSON rỗng."))
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val qPart = obj.optInt("part", 5)
+                    val res = parseOne(obj, qPart, obj.optString("groupId", "p${qPart}_q${i + 1}"), "", "", "")
+                    if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
+                }
+            }
+            Result.success(parsed)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveQuestionsToSubExam(
+        setId: String,
+        subExamId: String,
+        questions: List<ExamQuestionItem>
+    ): Result<Int> {
+        return try {
+            val existingCount = subExamQuestionsCol(setId, subExamId).get().await().size()
+            val batch = FirebaseProvider.db.batch()
+            val now = Timestamp.now()
+
+            questions.forEachIndexed { idx, q ->
+                val ref = subExamQuestionsCol(setId, subExamId).document()
+                val doc = mutableMapOf<String, Any>(
+                    "part" to q.part,
+                    "order" to (existingCount + idx + 1),
+                    "groupId" to q.groupId,
+                    "content" to q.content,
+                    "options" to q.options,
+                    "correctIndex" to q.correctIndex,
+                    "explanation" to q.explanation,
+                    "createdAt" to now
+                )
+                if (q.passage.isNotEmpty()) doc["passage"] = q.passage
+                if (q.imageUrl.isNotEmpty()) doc["imageUrl"] = q.imageUrl
+                if (q.audioUrl.isNotEmpty()) doc["audioUrl"] = q.audioUrl
+                batch.set(ref, doc)
+            }
+
+            val newSubCount = existingCount + questions.size
+            batch.update(subExamsCol(setId).document(subExamId), "questionCount", newSubCount)
+            batch.commit().await()
+            recalcSetTotals(setId)
+            Result.success(questions.size)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun recalcSetTotals(setId: String) {
+        val exams = subExamsCol(setId).get().await().documents
+        val totalQuestions = exams.sumOf { (it.get("questionCount") as? Number)?.toInt() ?: 0 }
+        collection.document(setId).update(
+            mapOf(
+                ExamSetUiModel.FIELD_EXAM_COUNT to exams.size,
+                ExamSetUiModel.FIELD_QUESTION_COUNT to totalQuestions,
+                ExamSetUiModel.FIELD_UPDATED_AT to Timestamp.now()
+            )
+        ).await()
     }
 }
