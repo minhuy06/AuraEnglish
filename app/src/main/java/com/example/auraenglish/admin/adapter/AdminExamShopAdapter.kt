@@ -54,7 +54,6 @@ class AdminExamShopAdapter(
 
         fun bind(item: ExamSetUiModel) = with(binding) {
             val ctx = root.context
-            tvIndex.text = item.index
             tvTitle.text = item.title
             tvMeta.text = item.meta
             tvPrice.text = item.priceLabel
@@ -88,7 +87,6 @@ class AdminExamShopAdapter(
 
         fun bind(item: ExamSetUiModel) = with(binding) {
             val ctx = root.context
-            tvIndex.text = item.index
             tvTitle.text = item.title
             tvMeta.text = item.meta
             tvStatus.text = if (item.isSelling) {

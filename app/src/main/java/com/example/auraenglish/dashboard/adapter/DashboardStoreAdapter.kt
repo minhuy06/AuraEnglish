@@ -41,7 +41,6 @@ class DashboardStoreAdapter(
 
         fun bind(item: DashStoreItem) = with(binding) {
             val ctx = root.context
-            tvIndex.text = item.index
             tvTitle.text = item.title
             tvMeta.text = item.meta
             if (item.owned) {

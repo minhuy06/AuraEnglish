@@ -23,16 +23,15 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/tvIndex"
+            <ImageView
+                android:id="@+id/ivExamBadge"
                 android:layout_width="@dimen/admin_index_size"
                 android:layout_height="@dimen/admin_index_size"
                 android:background="@drawable/bg_admin_index_free"
-                android:gravity="center"
-                android:textColor="@color/admin_success"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                tools:text="03" />
+                android:contentDescription="@null"
+                android:padding="7dp"
+                android:src="@drawable/ic_exam_badge"
+                android:tint="@color/admin_success" />
 
             <TextView
                 android:id="@+id/tvTitle"
