@@ -6,6 +6,7 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
+import org.json.JSONArray
 
 // Service quản lý bộ đề & Cửa hàng trên Firestore (`toeic_exams`)
 class AdminExamShopRepository {
@@ -219,6 +220,81 @@ class AdminExamShopRepository {
                 docRef.delete().await()
                 Result.success(false) // hard-deleted
             }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Import hàng loạt câu hỏi từ mảng JSON vào sub-collection `toeic_exams/{examId}/questions`
+    suspend fun importQuestionsFromJson(
+        examId: String,
+        rawJson: String
+    ): Result<Int> {
+        return try {
+            val array = JSONArray(rawJson.trim())
+            if (array.length() == 0) {
+                return Result.failure(IllegalArgumentException("Mảng JSON đang rỗng."))
+            }
+
+            val examRef = collection.document(examId)
+            val questionsCol = examRef.collection(FirestoreCollections.QUESTIONS)
+            val batch = FirebaseProvider.db.batch()
+            val addedIds = mutableListOf<String>()
+            val now = Timestamp.now()
+
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val content = obj.optString("content", "").trim()
+                if (content.isEmpty()) {
+                    return Result.failure(IllegalArgumentException("Câu hỏi thứ ${i + 1} thiếu trường 'content'."))
+                }
+                val optionsJson = obj.optJSONArray("options")
+                    ?: return Result.failure(IllegalArgumentException("Câu hỏi thứ ${i + 1} thiếu mảng 'options'."))
+                val options = mutableListOf<String>()
+                for (j in 0 until optionsJson.length()) {
+                    options.add(optionsJson.optString(j, ""))
+                }
+                if (options.size < 2) {
+                    return Result.failure(IllegalArgumentException("Câu hỏi thứ ${i + 1} cần ít nhất 2 đáp án."))
+                }
+
+                val part = obj.optInt("part", 5)
+                val correctIndex = obj.optInt("correctIndex", 0).coerceIn(0, options.lastIndex)
+                val explanation = obj.optString("explanation", "").trim()
+
+                val qRef = questionsCol.document()
+                addedIds.add(qRef.id)
+                batch.set(
+                    qRef,
+                    mapOf(
+                        "part" to part,
+                        "order" to (i + 1),
+                        "content" to content,
+                        "options" to options,
+                        "correctIndex" to correctIndex,
+                        "explanation" to explanation,
+                        "createdAt" to now
+                    )
+                )
+            }
+
+            val existingSnap = examRef.get().await()
+            val existingIds = (existingSnap.get(ExamSetUiModel.FIELD_QUESTION_IDS) as? List<*>)
+                ?.mapNotNull { it as? String }
+                .orEmpty()
+            val mergedIds = (existingIds + addedIds).distinct()
+
+            batch.update(
+                examRef,
+                mapOf(
+                    ExamSetUiModel.FIELD_QUESTION_IDS to mergedIds,
+                    ExamSetUiModel.FIELD_QUESTION_COUNT to mergedIds.size,
+                    ExamSetUiModel.FIELD_UPDATED_AT to now
+                )
+            )
+
+            batch.commit().await()
+            Result.success(addedIds.size)
         } catch (e: Exception) {
             Result.failure(e)
         }

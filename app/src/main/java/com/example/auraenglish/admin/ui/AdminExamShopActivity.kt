@@ -52,11 +52,9 @@ class AdminExamShopActivity : AppCompatActivity() {
     private fun setupRecyclerView() {
         adapter = AdminExamShopAdapter(
             onManageQuestions = { item ->
-                Toast.makeText(
-                    this,
-                    "${item.title}: ${item.questionCount} câu hỏi",
-                    Toast.LENGTH_SHORT
-                ).show()
+                dialogs.showImportQuestionsJson(item) { rawJson ->
+                    viewModel.importQuestionsJson(item.id, item.title, rawJson)
+                }
             },
             onEditPrice = { item ->
                 dialogs.showEditPrice(item) { price, desc ->

@@ -177,6 +177,21 @@ class AdminExamShopViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun importQuestionsJson(examId: String, title: String, rawJson: String) {
+        viewModelScope.launch {
+            val authResult = permissionGuard.verifyAdminAccess()
+            if (authResult.isFailure) {
+                _toastEvent.value = authResult.exceptionOrNull()?.message
+                return@launch
+            }
+            val result = repository.importQuestionsFromJson(examId, rawJson)
+            _toastEvent.value = result.fold(
+                onSuccess = { count -> "Đã import $count câu hỏi vào \"$title\"" },
+                onFailure = { "Lỗi JSON: ${it.message}" }
+            )
+        }
+    }
+
     fun clearToast() {
         _toastEvent.value = null
     }

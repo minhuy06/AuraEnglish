@@ -15,6 +15,7 @@ import com.example.auraenglish.databinding.DialogConfirmStopSellingBinding
 import com.example.auraenglish.databinding.DialogCreateExamSetBinding
 import com.example.auraenglish.databinding.DialogEditExamSetBinding
 import com.example.auraenglish.databinding.DialogEditPriceBinding
+import com.example.auraenglish.databinding.DialogImportQuestionsJsonBinding
 
 // Dialog CRUD bộ đề admin
 class AdminExamDialogs(private val activity: AppCompatActivity) {
@@ -129,6 +130,23 @@ class AdminExamDialogs(private val activity: AppCompatActivity) {
         binding.btnCancel.setOnClickListener { dialog.dismiss() }
         binding.btnConfirm.setOnClickListener {
             onConfirmed()
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    fun showImportQuestionsJson(item: ExamSetUiModel, onImport: (String) -> Unit) {
+        val binding = DialogImportQuestionsJsonBinding.inflate(LayoutInflater.from(activity))
+        val dialog = createDialog(binding.root)
+        binding.tvExamTitle.text = item.title
+        binding.btnCancel.setOnClickListener { dialog.dismiss() }
+        binding.btnConfirm.setOnClickListener {
+            val raw = binding.etJsonInput.text?.toString()?.trim().orEmpty()
+            if (raw.isEmpty()) {
+                Toast.makeText(activity, "Vui lòng dán mảng JSON câu hỏi", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            onImport(raw)
             dialog.dismiss()
         }
         dialog.show()
