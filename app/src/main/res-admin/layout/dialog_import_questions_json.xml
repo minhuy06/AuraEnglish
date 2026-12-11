@@ -108,7 +108,6 @@
                 android:layout_height="44dp"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:enabled="false"
                 android:text="Xác nhận Import"
                 android:textSize="13sp"
                 app:cornerRadius="@dimen/admin_btn_radius" />

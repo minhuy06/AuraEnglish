@@ -234,7 +234,6 @@ class AdminExamDetailActivity : AppCompatActivity() {
 
         dlgBinding.etJsonInput.doAfterTextChanged {
             parsedPreview = null
-            dlgBinding.btnConfirm.isEnabled = false
         }
 
         dlgBinding.btnPreview.setOnClickListener {
@@ -261,7 +260,6 @@ class AdminExamDetailActivity : AppCompatActivity() {
                     }.joinToString("\n")
                     dlgBinding.tvPreviewList.text = previewText
                     dlgBinding.tvPreviewList.isVisible = true
-                    dlgBinding.btnConfirm.isEnabled = true
                 },
                 onFailure = { err ->
                     parsedPreview = null
@@ -269,14 +267,26 @@ class AdminExamDetailActivity : AppCompatActivity() {
                     dlgBinding.tvPreviewSummary.setTextColor(Color.parseColor("#D93025"))
                     dlgBinding.tvPreviewSummary.isVisible = true
                     dlgBinding.tvPreviewList.isVisible = false
-                    dlgBinding.btnConfirm.isEnabled = false
                 }
             )
         }
 
         dlgBinding.btnCancel.setOnClickListener { dialog.dismiss() }
         dlgBinding.btnConfirm.setOnClickListener {
-            val items = parsedPreview ?: return@setOnClickListener
+            val items = parsedPreview ?: run {
+                val raw = dlgBinding.etJsonInput.text?.toString()?.trim().orEmpty()
+                if (raw.isEmpty()) {
+                    Toast.makeText(this, "Vui lòng dán JSON trước khi import", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                val parsed = repository.parseQuestionsFromJson(raw)
+                parsed.getOrElse { err ->
+                    dlgBinding.tvPreviewSummary.text = "Lỗi JSON: ${err.message}"
+                    dlgBinding.tvPreviewSummary.setTextColor(Color.parseColor("#D93025"))
+                    dlgBinding.tvPreviewSummary.isVisible = true
+                    return@setOnClickListener
+                }
+            }
             dialog.dismiss()
             lifecycleScope.launch {
                 val res = repository.saveQuestionsToSubExam(setId, exam.id, items)

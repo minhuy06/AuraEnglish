@@ -18,6 +18,7 @@ class PracticeExamListViewModel(application: Application) : AndroidViewModel(app
     private val repository = PracticeFirestoreRepository()
     private val sessionManager = SessionManager(application)
     private var remoteExams: List<PracticeExam> = emptyList()
+    private var remoteLoaded = false
     private var listener: ListenerRegistration? = null
 
     private val _filter = MutableLiveData(ExamStatus.ALL)
@@ -39,6 +40,7 @@ class PracticeExamListViewModel(application: Application) : AndroidViewModel(app
         listener = repository.observePracticeExams(
             uid = uid,
             onUpdate = { list ->
+                remoteLoaded = true
                 remoteExams = list
                 refresh()
             },
@@ -66,7 +68,7 @@ class PracticeExamListViewModel(application: Application) : AndroidViewModel(app
     fun refresh() {
         val status = _filter.value ?: ExamStatus.ALL
         val query = _searchQuery.value.orEmpty()
-        val source = if (remoteExams.isNotEmpty()) remoteExams else PracticeSampleData.exams
+        val source = if (remoteLoaded) remoteExams else PracticeSampleData.exams
         val byStatus = if (status == ExamStatus.ALL) source else source.filter { it.status == status }
         val data = byStatus.filter { exam ->
             if (query.isBlank()) true

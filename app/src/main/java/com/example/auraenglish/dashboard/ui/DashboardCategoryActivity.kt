@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -25,9 +26,12 @@ import com.example.auraenglish.listening.data.ListeningSampleData
 import com.example.auraenglish.listening.ui.ListeningExamListActivity
 import com.example.auraenglish.listening.ui.ListeningQuestionActivity
 import com.example.auraenglish.practice.adapter.PracticeExamAdapter
-import com.example.auraenglish.practice.data.ExamStatus
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.practice.data.PracticeExam
+import com.example.auraenglish.practice.data.PracticeFirestoreRepository
 import com.example.auraenglish.practice.data.PracticeSampleData
+import com.google.firebase.firestore.ListenerRegistration
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
 import com.example.auraenglish.practice.ui.PracticeExamOverviewActivity
@@ -45,6 +49,10 @@ class DashboardCategoryActivity : AppCompatActivity() {
     private lateinit var examAdapter: PracticeExamAdapter
     private lateinit var listenAdapter: ListeningExamAdapter
     private lateinit var examHeaderAdapter: DashboardSectionAdapter
+    private val practiceRepository = PracticeFirestoreRepository()
+    private var practiceExams: List<PracticeExam> = emptyList()
+    private var practiceLoaded = false
+    private var practiceListener: ListenerRegistration? = null
     private var filter = CourseFilter.ALL
     private var query = ""
 
@@ -122,7 +130,29 @@ class DashboardCategoryActivity : AppCompatActivity() {
 
         val initialChip = chips.firstOrNull { it.second == filter }?.first ?: binding.chipAll
         selectChip(initialChip, chips.map { it.first })
+        observePracticeExams()
         refresh(animate = false)
+    }
+
+    private fun observePracticeExams() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        practiceListener = practiceRepository.observePracticeExams(
+            uid = uid,
+            onUpdate = { exams ->
+                practiceLoaded = true
+                practiceExams = exams
+                if (filter == CourseFilter.ALL || filter == CourseFilter.EXAM) {
+                    refresh(animate = false)
+                }
+            },
+            onError = { error ->
+                Toast.makeText(
+                    this,
+                    error.message ?: "Không tải được đề miễn phí",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
     }
 
     override fun onResume() {
@@ -141,13 +171,12 @@ class DashboardCategoryActivity : AppCompatActivity() {
     }
 
     private fun filteredExams(): List<PracticeExam> {
-        return PracticeSampleData.filteredExams(ExamStatus.ALL).filter { exam ->
+        val source = if (practiceLoaded) practiceExams else emptyList()
+        return source.filter { exam ->
             if (query.isBlank()) true
             else {
                 val q = query.lowercase()
-                exam.title.lowercase().contains(q) ||
-                    exam.index.lowercase().contains(q) ||
-                    exam.meta.lowercase().contains(q)
+                exam.title.lowercase().contains(q) || exam.meta.lowercase().contains(q)
             }
         }
     }
@@ -225,6 +254,11 @@ class DashboardCategoryActivity : AppCompatActivity() {
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         }
+    }
+
+    override fun onDestroy() {
+        practiceListener?.remove()
+        super.onDestroy()
     }
 
     private fun selectChip(selected: TextView, all: List<TextView>) {
