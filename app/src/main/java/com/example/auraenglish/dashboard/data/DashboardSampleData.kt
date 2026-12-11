@@ -23,7 +23,8 @@ data class DashStoreItem(
     val title: String,
     val meta: String,
     val owned: Boolean,
-    val price: String = ""
+    val price: String = "",
+    val id: String = ""
 )
 
 object DashboardSampleData {

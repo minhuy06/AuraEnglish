@@ -3,9 +3,14 @@
     <string name="admin_exam_shop_title">Quản lý bộ đề &amp; Cửa hàng</string>
     <string name="admin_create_exam_set">+ Tạo bộ đề</string>
     <string name="admin_search_exam_hint">Tìm kiếm đề thi TOEIC, gói đề cửa hàng...</string>
-    <string name="admin_filter_all">Tất cả (80)</string>
+    <string name="admin_filter_all">Tất cả</string>
     <string name="admin_filter_shop">Cửa hàng (Trả phí)</string>
     <string name="admin_filter_free">Đề miễn phí</string>
+    <string name="admin_filter_selling">Đang bán</string>
+    <string name="admin_filter_stopped">Ngừng bán</string>
+    <string name="admin_action_resume_selling">Mở bán lại</string>
+    <string name="admin_status_stopped">Đã ngừng bán • Học viên đã mua vẫn truy cập được</string>
+    <string name="admin_exam_empty">Chưa có bộ đề phù hợp</string>
 
     <string name="admin_nav_stats">Thống kê</string>
     <string name="admin_nav_courses">Khóa học</string>

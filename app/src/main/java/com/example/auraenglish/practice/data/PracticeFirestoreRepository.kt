@@ -1,0 +1,331 @@
+package com.example.auraenglish.practice.data
+
+import com.example.auraenglish.admin.data.ExamSetUiModel
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.firebase.FirestoreCollections
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.tasks.await
+
+data class ExamAttemptResult(
+    val examId: String,
+    val correctCount: Int,
+    val totalCount: Int,
+    val score: Int
+)
+
+// Repository Firestore cho phân hệ Luyện đề TOEIC (`toeic_exams`, `exam_attempts`, `user_bookmarks`, `custom_topics`)
+class PracticeFirestoreRepository {
+
+    private val db = FirebaseProvider.db
+
+    // Lấy realtime danh sách đề Luyện tập: đề MIỄN PHÍ (isPaid == false) + đề trả phí user đã mua
+    fun observePracticeExams(
+        uid: String?,
+        onUpdate: (List<PracticeExam>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        val ownedIds = mutableSetOf<String>()
+        val attemptsByExam = mutableMapOf<String, Pair<Int, Int>>() // examId -> (answered, score)
+        var rawExams = emptyList<ExamSetUiModel>()
+        var ownedListener: ListenerRegistration? = null
+        var attemptListener: ListenerRegistration? = null
+
+        fun publish() {
+            val visible = rawExams
+                .filter { exam ->
+                    !exam.isDeleted && exam.isSelling && (!exam.isPaid || exam.id in ownedIds)
+                }
+                .mapIndexed { idx, exam ->
+                    val attempt = attemptsByExam[exam.id]
+                    val status = when {
+                        attempt == null -> ExamStatus.TODO
+                        attempt.second > 0 -> ExamStatus.DONE
+                        attempt.first > 0 -> ExamStatus.DOING
+                        else -> ExamStatus.TODO
+                    }
+                    val qTotal = exam.questionCount.takeIf { it > 0 } ?: 200
+                    PracticeExam(
+                        id = exam.id,
+                        index = (idx + 1).toString().padStart(2, '0'),
+                        title = exam.title,
+                        meta = "$qTotal câu - 120 phút Listening + Reading",
+                        status = status,
+                        answeredCount = attempt?.first ?: 0,
+                        score = attempt?.second ?: 0,
+                        parts = defaultParts()
+                    )
+                }
+            onUpdate(visible)
+        }
+
+        if (!uid.isNullOrBlank() && uid != "admin_local") {
+            ownedListener = db.collection(FirestoreCollections.USERS)
+                .document(uid)
+                .collection(FirestoreCollections.PURCHASED_EXAMS)
+                .addSnapshotListener { snap, _ ->
+                    ownedIds.clear()
+                    snap?.documents.orEmpty().forEach { doc ->
+                        val examId = doc.getString("examId")?.takeIf { it.isNotBlank() } ?: doc.id
+                        ownedIds.add(examId)
+                    }
+                    publish()
+                }
+
+            attemptListener = db.collection(FirestoreCollections.EXAM_ATTEMPTS)
+                .whereEqualTo("uid", uid)
+                .addSnapshotListener { snap, _ ->
+                    attemptsByExam.clear()
+                    snap?.documents.orEmpty().forEach { doc ->
+                        val examId = doc.getString("examId") ?: return@forEach
+                        val answered = (doc.get("answeredCount") as? Number)?.toInt() ?: 0
+                        val score = (doc.get("score") as? Number)?.toInt() ?: 0
+                        val prev = attemptsByExam[examId]
+                        if (prev == null || score >= prev.second) {
+                            attemptsByExam[examId] = answered to score
+                        }
+                    }
+                    publish()
+                }
+        }
+
+        val examListener = db.collection(FirestoreCollections.TOEIC_EXAMS)
+            .orderBy(ExamSetUiModel.FIELD_CREATED_AT, Query.Direction.DESCENDING)
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                rawExams = snap?.documents.orEmpty().mapNotNull { doc ->
+                    doc.data?.let { ExamSetUiModel.fromMap(doc.id, it) }
+                }
+                publish()
+            }
+
+        return ListenerRegistration {
+            examListener.remove()
+            ownedListener?.remove()
+            attemptListener?.remove()
+        }
+    }
+
+    // Tải câu hỏi từ `toeic_exams/{examId}/questions` hoặc từ đề con đầu tiên `toeic_exams/{examId}/exams/{subId}/questions`
+    suspend fun loadQuestions(examId: String): Result<List<PracticeQuestion>> {
+        return try {
+            val examRef = db.collection(FirestoreCollections.TOEIC_EXAMS).document(examId)
+            var docs = examRef.collection(FirestoreCollections.QUESTIONS)
+                .orderBy("order", Query.Direction.ASCENDING)
+                .get()
+                .await()
+                .documents
+
+            if (docs.isEmpty()) {
+                val firstSub = examRef.collection("exams")
+                    .orderBy("createdAt", Query.Direction.ASCENDING)
+                    .limit(1)
+                    .get()
+                    .await()
+                    .documents
+                    .firstOrNull()
+                if (firstSub != null) {
+                    docs = firstSub.reference
+                        .collection(FirestoreCollections.QUESTIONS)
+                        .orderBy("order", Query.Direction.ASCENDING)
+                        .get()
+                        .await()
+                        .documents
+                }
+            }
+
+            val questions = docs.mapIndexed { idx, doc ->
+                val part = (doc.get("part") as? Number)?.toInt() ?: 5
+                val options = (doc.get("options") as? List<*>)
+                    ?.mapNotNull { it as? String }
+                    .orEmpty()
+                val passage = doc.getString("passage").orEmpty()
+                val content = doc.getString("content").orEmpty()
+                val stem = if (passage.isNotBlank() && content.isNotBlank()) {
+                    "$passage\n\n$content"
+                } else {
+                    content.ifBlank { "[Câu nghe Part $part]" }
+                }
+                PracticeQuestion(
+                    number = (doc.get("order") as? Number)?.toInt() ?: (idx + 1),
+                    tag = "Part $part",
+                    stem = stem,
+                    options = options,
+                    correctIndex = (doc.get("correctIndex") as? Number)?.toInt() ?: 0,
+                    explanation = doc.getString("explanation").orEmpty(),
+                    translation = doc.getString("translation").orEmpty()
+                )
+            }
+            Result.success(questions)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Nộp bài, chấm điểm tự động và lưu vào `exam_attempts`
+    suspend fun submitAttempt(
+        uid: String?,
+        examId: String,
+        examTitle: String,
+        questions: List<PracticeQuestion>
+    ): Result<ExamAttemptResult> {
+        val total = questions.size.coerceAtLeast(1)
+        val answered = questions.count { it.isAnswered }
+        val correct = questions.count { it.userAnswerIndex == it.correctIndex }
+        val toeicScore = ((correct.toDouble() / total) * 990).toInt().coerceIn(0, 990)
+        val attempt = ExamAttemptResult(examId, correct, total, toeicScore)
+
+        if (uid.isNullOrBlank()) return Result.success(attempt)
+
+        return try {
+            val now = Timestamp.now()
+            val batch = db.batch()
+            val attemptRef = db.collection(FirestoreCollections.EXAM_ATTEMPTS).document()
+            batch.set(
+                attemptRef,
+                mapOf(
+                    "uid" to uid,
+                    "examId" to examId,
+                    "examTitle" to examTitle,
+                    "type" to "TOEIC",
+                    "answeredCount" to answered,
+                    "correctCount" to correct,
+                    "totalCount" to total,
+                    "score" to toeicScore,
+                    "createdAt" to now
+                )
+            )
+            batch.update(
+                db.collection(FirestoreCollections.TOEIC_EXAMS).document(examId),
+                mapOf(
+                    ExamSetUiModel.FIELD_ATTEMPT_COUNT to FieldValue.increment(1),
+                    ExamSetUiModel.FIELD_UPDATED_AT to now
+                )
+            )
+            batch.commit().await()
+            Result.success(attempt)
+        } catch (_: Exception) {
+            Result.success(attempt)
+        }
+    }
+
+    // Đánh dấu / bỏ đánh dấu câu hỏi khó vào `user_bookmarks`
+    suspend fun setBookmark(
+        uid: String?,
+        examId: String,
+        question: PracticeQuestion,
+        bookmarked: Boolean
+    ): Result<Unit> {
+        if (uid.isNullOrBlank()) return Result.success(Unit)
+        val docId = "${uid}_${examId}_${question.number}"
+        val ref = db.collection(FirestoreCollections.USER_BOOKMARKS).document(docId)
+        return try {
+            if (bookmarked) {
+                ref.set(
+                    mapOf(
+                        "uid" to uid,
+                        "examId" to examId,
+                        "number" to question.number,
+                        "tag" to question.tag,
+                        "stem" to question.stem,
+                        "options" to question.options,
+                        "correctIndex" to question.correctIndex,
+                        "explanation" to question.explanation,
+                        "translation" to question.translation,
+                        "createdAt" to Timestamp.now()
+                    ),
+                    SetOptions.merge()
+                ).await()
+            } else {
+                ref.delete().await()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    fun observeBookmarks(
+        uid: String?,
+        onUpdate: (List<PracticeQuestion>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration? {
+        if (uid.isNullOrBlank()) return null
+        return db.collection(FirestoreCollections.USER_BOOKMARKS)
+            .whereEqualTo("uid", uid)
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                val list = snap?.documents.orEmpty().map { doc ->
+                    val options = (doc.get("options") as? List<*>)
+                        ?.mapNotNull { it as? String }
+                        .orEmpty()
+                    PracticeQuestion(
+                        number = (doc.get("number") as? Number)?.toInt() ?: 1,
+                        tag = doc.getString("tag") ?: "Part 5",
+                        stem = doc.getString("stem").orEmpty(),
+                        options = options,
+                        correctIndex = (doc.get("correctIndex") as? Number)?.toInt() ?: 0,
+                        explanation = doc.getString("explanation").orEmpty(),
+                        translation = doc.getString("translation").orEmpty(),
+                        flagged = true
+                    )
+                }.sortedBy { it.number }
+                onUpdate(list)
+            }
+    }
+
+    // Lưu từ vựng trực tiếp từ câu hỏi vào kho từ vựng cá nhân (`custom_topics/{topicId}/words`)
+    suspend fun saveWordToVocab(uid: String?, savedWord: SavedWord): Result<Unit> {
+        if (uid.isNullOrBlank()) return Result.success(Unit)
+        return try {
+            val topicId = "${uid}_${savedWord.topic.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
+            val topicRef = db.collection(FirestoreCollections.CUSTOM_TOPICS).document(topicId)
+            val now = Timestamp.now()
+            topicRef.set(
+                mapOf(
+                    "uid" to uid,
+                    "title" to savedWord.topic,
+                    "updatedAt" to now
+                ),
+                SetOptions.merge()
+            ).await()
+
+            val wordId = savedWord.word.lowercase().replace(Regex("[^a-z0-9]+"), "_")
+            topicRef.collection(FirestoreCollections.WORDS)
+                .document(wordId)
+                .set(
+                    mapOf(
+                        "word" to savedWord.word,
+                        "phonetic" to savedWord.phonetic,
+                        "wordType" to savedWord.wordType,
+                        "fromQuestion" to savedWord.fromQuestion,
+                        "addedAt" to now
+                    ),
+                    SetOptions.merge()
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun defaultParts(): List<PracticePart> = listOf(
+        PracticePart(1, "Part 1: Mô tả tranh", 0, 6, "practice_part_1"),
+        PracticePart(2, "Part 2: Hỏi - Đáp", 0, 25, "practice_part_2"),
+        PracticePart(3, "Part 3: Hội thoại ngắn", 0, 39, "practice_part_3"),
+        PracticePart(4, "Part 4: Bài nói ngắn", 0, 30, "practice_part_4"),
+        PracticePart(5, "Part 5: Hoàn thành câu", 0, 30, "practice_part_5"),
+        PracticePart(6, "Part 6: Hoàn thành đoạn văn", 0, 16, "practice_part_6"),
+        PracticePart(7, "Part 7: Đọc hiểu", 0, 54, "practice_part_7")
+    )
+}

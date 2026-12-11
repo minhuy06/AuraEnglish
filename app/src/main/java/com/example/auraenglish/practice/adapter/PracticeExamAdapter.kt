@@ -40,7 +40,6 @@ class PracticeExamAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(exam: PracticeExam) = with(binding) {
-            tvIndex.text = exam.index
             tvTitle.text = exam.title
             tvMeta.text = exam.meta
             val context = root.context

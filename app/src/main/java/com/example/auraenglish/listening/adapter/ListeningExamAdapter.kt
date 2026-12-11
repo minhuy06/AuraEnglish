@@ -36,7 +36,6 @@ class ListeningExamAdapter(
 
         fun bind(item: ListeningExam) = with(binding) {
             val ctx = root.context
-            tvIndex.text = item.index
             tvTitle.text = item.title
             tvMeta.text = item.meta
             when (item.status) {
