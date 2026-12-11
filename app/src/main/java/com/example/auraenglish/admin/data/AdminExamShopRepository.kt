@@ -177,4 +177,50 @@ class AdminExamShopRepository {
             Result.failure(e)
         }
     }
+
+    // Ngừng bán hoặc Mở bán lại (không ảnh hưởng quyền truy cập của học viên đã mua)
+    suspend fun updateSellingStatus(
+        examId: String,
+        selling: Boolean
+    ): Result<Unit> {
+        return try {
+            val newStatus = if (selling) ExamShopStatus.SELLING else ExamShopStatus.STOPPED
+            val updates = mapOf<String, Any>(
+                ExamSetUiModel.FIELD_STATUS to newStatus.value,
+                ExamSetUiModel.FIELD_UPDATED_AT to Timestamp.now()
+            )
+            collection.document(examId).update(updates).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Xóa bộ đề an toàn:
+    // - Nếu đã có học viên mua (purchaseCount > 0) → soft delete (isDeleted = true, status = STOPPED)
+    //   để học viên đã mua vẫn giữ nguyên quyền truy cập.
+    // - Nếu chưa có ai mua → xóa hẳn document khỏi Firestore.
+    suspend fun deleteExamSetSafely(examId: String): Result<Boolean> {
+        return try {
+            val docRef = collection.document(examId)
+            val snapshot = docRef.get().await()
+            val purchaseCount = (snapshot.get(ExamSetUiModel.FIELD_PURCHASE_COUNT) as? Number)?.toInt() ?: 0
+
+            if (purchaseCount > 0) {
+                docRef.update(
+                    mapOf<String, Any>(
+                        ExamSetUiModel.FIELD_IS_DELETED to true,
+                        ExamSetUiModel.FIELD_STATUS to ExamShopStatus.STOPPED.value,
+                        ExamSetUiModel.FIELD_UPDATED_AT to Timestamp.now()
+                    )
+                ).await()
+                Result.success(true) // soft-deleted
+            } else {
+                docRef.delete().await()
+                Result.success(false) // hard-deleted
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }
