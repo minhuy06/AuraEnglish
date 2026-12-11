@@ -7,6 +7,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
+import org.json.JSONObject
 
 // Service quản lý bộ đề & Cửa hàng trên Firestore (`toeic_exams`)
 class AdminExamShopRepository {
@@ -225,57 +226,122 @@ class AdminExamShopRepository {
         }
     }
 
-    // Import hàng loạt câu hỏi từ mảng JSON vào sub-collection `toeic_exams/{examId}/questions`
+    // Import hàng loạt câu hỏi (hỗ trợ cả 2 định dạng:
+    // 1) Dạng nhóm đầy đủ 7 Part: { "groups": [ { "part": 1..7, "passage": "...", "imageUrl": "...", "audioUrl": "...", "questions": [...] } ] }
+    // 2) Dạng mảng phẳng (Part 5): [ { "part": 5, "content": "...", "options": [...], "correctIndex": 0, "explanation": "..." } ]
     suspend fun importQuestionsFromJson(
         examId: String,
         rawJson: String
     ): Result<Int> {
         return try {
-            val array = JSONArray(rawJson.trim())
-            if (array.length() == 0) {
-                return Result.failure(IllegalArgumentException("Mảng JSON đang rỗng."))
-            }
-
+            val trimmed = rawJson.trim()
             val examRef = collection.document(examId)
             val questionsCol = examRef.collection(FirestoreCollections.QUESTIONS)
             val batch = FirebaseProvider.db.batch()
             val addedIds = mutableListOf<String>()
             val now = Timestamp.now()
+            var orderCounter = 0
 
-            for (i in 0 until array.length()) {
-                val obj = array.getJSONObject(i)
+            fun appendQuestion(
+                obj: JSONObject,
+                defaultPart: Int,
+                groupId: String,
+                groupPassage: String,
+                groupImageUrl: String,
+                groupAudioUrl: String
+            ): Result<Unit> {
+                orderCounter++
+                val part = obj.optInt("part", defaultPart).coerceIn(1, 7)
                 val content = obj.optString("content", "").trim()
-                if (content.isEmpty()) {
-                    return Result.failure(IllegalArgumentException("Câu hỏi thứ ${i + 1} thiếu trường 'content'."))
+                if (content.isEmpty() && part !in 1..2) {
+                    return Result.failure(IllegalArgumentException("Câu hỏi #$orderCounter (Part $part) thiếu trường 'content'."))
                 }
+
                 val optionsJson = obj.optJSONArray("options")
-                    ?: return Result.failure(IllegalArgumentException("Câu hỏi thứ ${i + 1} thiếu mảng 'options'."))
+                    ?: return Result.failure(IllegalArgumentException("Câu hỏi #$orderCounter thiếu mảng 'options'."))
                 val options = mutableListOf<String>()
                 for (j in 0 until optionsJson.length()) {
                     options.add(optionsJson.optString(j, ""))
                 }
-                if (options.size < 2) {
-                    return Result.failure(IllegalArgumentException("Câu hỏi thứ ${i + 1} cần ít nhất 2 đáp án."))
+                val minOptions = if (part == 2) 3 else 4
+                if (options.size < minOptions) {
+                    return Result.failure(IllegalArgumentException("Câu hỏi #$orderCounter (Part $part) cần ít nhất $minOptions đáp án."))
                 }
 
-                val part = obj.optInt("part", 5)
                 val correctIndex = obj.optInt("correctIndex", 0).coerceIn(0, options.lastIndex)
                 val explanation = obj.optString("explanation", "").trim()
+                val passage = obj.optString("passage", groupPassage).trim()
+                val imageUrl = obj.optString("imageUrl", groupImageUrl).trim()
+                val audioUrl = obj.optString("audioUrl", groupAudioUrl).trim()
 
                 val qRef = questionsCol.document()
                 addedIds.add(qRef.id)
-                batch.set(
-                    qRef,
-                    mapOf(
-                        "part" to part,
-                        "order" to (i + 1),
-                        "content" to content,
-                        "options" to options,
-                        "correctIndex" to correctIndex,
-                        "explanation" to explanation,
-                        "createdAt" to now
-                    )
+                val docData = mutableMapOf<String, Any>(
+                    "part" to part,
+                    "order" to orderCounter,
+                    "groupId" to groupId,
+                    "content" to content,
+                    "options" to options,
+                    "correctIndex" to correctIndex,
+                    "explanation" to explanation,
+                    "createdAt" to now
                 )
+                if (passage.isNotEmpty()) docData["passage"] = passage
+                if (imageUrl.isNotEmpty()) docData["imageUrl"] = imageUrl
+                if (audioUrl.isNotEmpty()) docData["audioUrl"] = audioUrl
+
+                batch.set(qRef, docData)
+                return Result.success(Unit)
+            }
+
+            if (trimmed.startsWith("{")) {
+                val root = JSONObject(trimmed)
+                val groups = root.optJSONArray("groups")
+                    ?: return Result.failure(IllegalArgumentException("JSON object cần có mảng 'groups'."))
+                if (groups.length() == 0) {
+                    return Result.failure(IllegalArgumentException("Mảng 'groups' đang rỗng."))
+                }
+
+                for (g in 0 until groups.length()) {
+                    val groupObj = groups.getJSONObject(g)
+                    val groupPart = groupObj.optInt("part", 5)
+                    val groupId = groupObj.optString("groupId", "p${groupPart}_g${g + 1}")
+                    val groupPassage = groupObj.optString("passage", "").trim()
+                    val groupImageUrl = groupObj.optString("imageUrl", "").trim()
+                    val groupAudioUrl = groupObj.optString("audioUrl", "").trim()
+                    val qArray = groupObj.optJSONArray("questions")
+                        ?: return Result.failure(IllegalArgumentException("Group #${g + 1} thiếu mảng 'questions'."))
+
+                    for (q in 0 until qArray.length()) {
+                        val res = appendQuestion(
+                            obj = qArray.getJSONObject(q),
+                            defaultPart = groupPart,
+                            groupId = groupId,
+                            groupPassage = groupPassage,
+                            groupImageUrl = groupImageUrl,
+                            groupAudioUrl = groupAudioUrl
+                        )
+                        if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
+                    }
+                }
+            } else {
+                val array = JSONArray(trimmed)
+                if (array.length() == 0) {
+                    return Result.failure(IllegalArgumentException("Mảng JSON đang rỗng."))
+                }
+                for (i in 0 until array.length()) {
+                    val qObj = array.getJSONObject(i)
+                    val qPart = qObj.optInt("part", 5)
+                    val res = appendQuestion(
+                        obj = qObj,
+                        defaultPart = qPart,
+                        groupId = qObj.optString("groupId", "p${qPart}_q${i + 1}"),
+                        groupPassage = "",
+                        groupImageUrl = "",
+                        groupAudioUrl = ""
+                    )
+                    if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
+                }
             }
 
             val existingSnap = examRef.get().await()
