@@ -78,6 +78,7 @@ class AdminExamShopAdapter(
             btnManage.setOnClickListener { onManageQuestions(item) }
             btnEditPrice.setOnClickListener { onEditPrice(item) }
             btnStopSelling.setOnClickListener { onToggleSelling(item) }
+            btnDeletePaid.setOnClickListener { onDeleteExam(item) }
         }
     }
 

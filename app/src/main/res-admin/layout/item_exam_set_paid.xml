@@ -59,6 +59,18 @@
                 android:textSize="11sp"
                 android:textStyle="bold"
                 tools:text="199.000đ" />
+
+            <TextView
+                android:id="@+id/btnDeletePaid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:text="Xóa"
+                android:textColor="#D93025"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
