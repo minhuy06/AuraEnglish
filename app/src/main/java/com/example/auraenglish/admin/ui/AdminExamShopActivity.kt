@@ -1,70 +1,32 @@
 package com.example.auraenglish.admin.ui
 
-import com.example.auraenglish.admin.helper.AdminExamDialogs
-import com.example.auraenglish.admin.helper.AdminNavHelper
-import com.example.auraenglish.admin.helper.AdminTab
-
-import com.example.auraenglish.admin.data.ExamSetUiModel
-
 import android.os.Bundle
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
+import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
+import com.example.auraenglish.admin.adapter.AdminExamShopAdapter
+import com.example.auraenglish.admin.data.ExamShopFilter
+import com.example.auraenglish.admin.helper.AdminExamDialogs
+import com.example.auraenglish.admin.helper.AdminNavHelper
+import com.example.auraenglish.admin.helper.AdminTab
+import com.example.auraenglish.admin.viewmodel.AdminExamShopViewModel
 import com.example.auraenglish.databinding.ActivityAdminExamShopBinding
-import com.example.auraenglish.databinding.ItemExamSetFreeBinding
-import com.example.auraenglish.databinding.ItemExamSetPaidBinding
 
-// Admin cửa hàng bộ đề
+// Admin cửa hàng bộ đề — kết nối Firestore realtime qua AdminExamShopViewModel
 class AdminExamShopActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAdminExamShopBinding
     private lateinit var dialogs: AdminExamDialogs
-
-    // Sample in-memory
-    private val sampleItems = listOf(
-        ExamSetUiModel(
-            index = "01",
-            title = "Bộ đề TOEIC - Nâng cao",
-            meta = "60 đề • Listening + Reading • Đã bán: 112",
-            status = "11.140.000đ",
-            isPaid = true,
-            priceLabel = "199.000đ",
-            examCount = 60,
-            description = "Gói đề nâng cao Listening + Reading"
-        ),
-        ExamSetUiModel(
-            index = "02",
-            title = "Luyện Part 5 nâng cao",
-            meta = "20 đề • 600 câu hỏi • Đã bán: 74",
-            status = "7.310.000đ",
-            isPaid = true,
-            priceLabel = "99.000đ",
-            examCount = 20,
-            description = "Luyện ngữ pháp Part 5"
-        ),
-        ExamSetUiModel(
-            index = "03",
-            title = "Đề thi thử TOEIC 01",
-            meta = "200 câu • 120 phút (Part 1 - Part 7)",
-            status = getStringPlaceholder("845 lượt", "685/990"),
-            isPaid = false,
-            examCount = 200,
-            description = "Đề thi thử miễn phí đầy đủ 7 phần"
-        ),
-        ExamSetUiModel(
-            index = "04",
-            title = "Đề thi thử TOEIC 02",
-            meta = "200 câu • 120 phút (Part 1 - Part 7)",
-            status = getStringPlaceholder("620 lượt", "720/990"),
-            isPaid = false,
-            examCount = 200,
-            description = "Đề thi thử miễn phí số 2"
-        )
-    )
+    private lateinit var adapter: AdminExamShopAdapter
+    private val viewModel: AdminExamShopViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,70 +42,72 @@ class AdminExamShopActivity : AppCompatActivity() {
             insets
         }
 
-        bindSampleData()
+        setupRecyclerView()
+        setupSearch()
         setupFilters()
         setupActions()
+        observeViewModel()
     }
 
-    private fun getStringPlaceholder(attempts: String, avg: String): String {
-        return "Lượt làm bài: $attempts • Điểm TB: $avg"
+    private fun setupRecyclerView() {
+        adapter = AdminExamShopAdapter(
+            onManageQuestions = { item ->
+                Toast.makeText(
+                    this,
+                    "${item.title}: ${item.questionCount} câu hỏi",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onEditPrice = { item ->
+                dialogs.showEditPrice(item) { price, desc ->
+                    viewModel.updatePriceAndInfo(item.id, price, desc)
+                }
+            },
+            onToggleSelling = { item ->
+                if (item.isSelling) {
+                    dialogs.showStopSelling(item) {
+                        viewModel.toggleSellingStatus(item)
+                    }
+                } else {
+                    viewModel.toggleSellingStatus(item)
+                }
+            },
+            onEditFreeExam = { item ->
+                dialogs.showEditExam(item) { title, count, desc ->
+                    viewModel.updateFreeExam(item.id, title, count, desc)
+                }
+            },
+            onDeleteExam = { item ->
+                dialogs.showDelete(item) {
+                    viewModel.deleteExamSet(item)
+                }
+            }
+        )
+        binding.rvExamSets.apply {
+            layoutManager = LinearLayoutManager(this@AdminExamShopActivity)
+            adapter = this@AdminExamShopActivity.adapter
+        }
     }
 
-    private fun bindSampleData() {
-        bindPaid(binding.itemPaid1, sampleItems[0])
-        bindPaid(binding.itemPaid2, sampleItems[1])
-        bindFree(binding.itemFree1, sampleItems[2])
-        bindFree(binding.itemFree2, sampleItems[3])
-    }
-
-    private fun bindPaid(itemBinding: ItemExamSetPaidBinding, item: ExamSetUiModel) {
-        itemBinding.tvIndex.text = item.index
-        itemBinding.tvTitle.text = item.title
-        itemBinding.tvMeta.text = item.meta
-        itemBinding.tvPrice.text = item.priceLabel
-        itemBinding.tvStatus.text = getString(R.string.admin_status_selling, item.status)
-        itemBinding.btnManage.text = getString(R.string.admin_action_manage_exams, item.examCount)
-
-        itemBinding.btnManage.setOnClickListener {
-            Toast.makeText(this, itemBinding.btnManage.text, Toast.LENGTH_SHORT).show()
-        }
-        itemBinding.btnEditPrice.setOnClickListener {
-            dialogs.showEditPrice(item) {
-                Toast.makeText(this, R.string.action_save, Toast.LENGTH_SHORT).show()
-            }
-        }
-        itemBinding.btnStopSelling.setOnClickListener {
-            dialogs.showStopSelling(item) {
-                Toast.makeText(this, R.string.action_confirm_stop, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun bindFree(itemBinding: ItemExamSetFreeBinding, item: ExamSetUiModel) {
-        itemBinding.tvIndex.text = item.index
-        itemBinding.tvTitle.text = item.title
-        itemBinding.tvMeta.text = item.meta
-        itemBinding.tvStatus.text = item.status
-
-        itemBinding.btnQuestions.setOnClickListener {
-            Toast.makeText(this, R.string.admin_action_questions_explain, Toast.LENGTH_SHORT).show()
-        }
-        itemBinding.btnEdit.setOnClickListener {
-            dialogs.showEditExam(item) {
-                Toast.makeText(this, R.string.action_save, Toast.LENGTH_SHORT).show()
-            }
-        }
-        itemBinding.btnDelete.setOnClickListener {
-            dialogs.showDelete(item) {
-                Toast.makeText(this, R.string.action_confirm_delete, Toast.LENGTH_SHORT).show()
-            }
+    private fun setupSearch() {
+        binding.etSearch.doAfterTextChanged { editable ->
+            viewModel.setSearchQuery(editable?.toString().orEmpty())
         }
     }
 
     private fun setupFilters() {
-        val chips = listOf(binding.chipAll, binding.chipShop, binding.chipFree)
-        chips.forEach { chip ->
-            chip.setOnClickListener { selectChip(chip, chips) }
+        val chipMap = listOf(
+            binding.chipAll to ExamShopFilter.ALL,
+            binding.chipShop to ExamShopFilter.SHOP_PAID,
+            binding.chipFree to ExamShopFilter.FREE,
+            binding.chipSelling to ExamShopFilter.SELLING,
+            binding.chipStopped to ExamShopFilter.STOPPED
+        )
+        chipMap.forEach { (chip, filter) ->
+            chip.setOnClickListener {
+                viewModel.setFilter(filter)
+                selectChip(chip, chipMap.map { it.first })
+            }
         }
     }
 
@@ -156,35 +120,46 @@ class AdminExamShopActivity : AppCompatActivity() {
             chip.setTextColor(
                 getColor(if (active) R.color.white else R.color.admin_text_muted)
             )
-            chip.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
-        }
-
-        when (selected.id) {
-            R.id.chipShop -> {
-                binding.itemPaid1.root.visibility = android.view.View.VISIBLE
-                binding.itemPaid2.root.visibility = android.view.View.VISIBLE
-                binding.itemFree1.root.visibility = android.view.View.GONE
-                binding.itemFree2.root.visibility = android.view.View.GONE
-            }
-            R.id.chipFree -> {
-                binding.itemPaid1.root.visibility = android.view.View.GONE
-                binding.itemPaid2.root.visibility = android.view.View.GONE
-                binding.itemFree1.root.visibility = android.view.View.VISIBLE
-                binding.itemFree2.root.visibility = android.view.View.VISIBLE
-            }
-            else -> {
-                binding.itemPaid1.root.visibility = android.view.View.VISIBLE
-                binding.itemPaid2.root.visibility = android.view.View.VISIBLE
-                binding.itemFree1.root.visibility = android.view.View.VISIBLE
-                binding.itemFree2.root.visibility = android.view.View.VISIBLE
-            }
+            chip.setTypeface(
+                null,
+                if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+            )
         }
     }
 
     private fun setupActions() {
         binding.btnCreateExamSet.setOnClickListener {
-            dialogs.showCreateExamSet { name ->
-                Toast.makeText(this, name, Toast.LENGTH_SHORT).show()
+            dialogs.showCreateExamSet { title, isPaid, price, count, desc ->
+                viewModel.createExamSet(title, isPaid, price, count, desc)
+            }
+        }
+    }
+
+    private fun observeViewModel() {
+        viewModel.uiState.observe(this) { state ->
+            if (!state.isAdminAuthorized) {
+                Toast.makeText(
+                    this,
+                    state.errorMessage ?: "Không có quyền Admin",
+                    Toast.LENGTH_LONG
+                ).show()
+                finish()
+                return@observe
+            }
+
+            binding.chipAll.text = getString(R.string.admin_course_filter_all_fmt, state.totalCount)
+            adapter.submitList(state.items)
+            binding.tvEmptyState.isVisible = !state.isLoading && state.items.isEmpty()
+
+            state.errorMessage?.let { msg ->
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        viewModel.toastEvent.observe(this) { message ->
+            if (!message.isNullOrBlank()) {
+                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+                viewModel.clearToast()
             }
         }
     }
