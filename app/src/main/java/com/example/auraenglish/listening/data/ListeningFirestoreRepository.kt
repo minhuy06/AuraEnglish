@@ -1,5 +1,6 @@
 package com.example.auraenglish.listening.data
 
+import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
 import com.google.firebase.Timestamp
@@ -33,12 +34,15 @@ class ListeningFirestoreRepository {
                         ?.mapNotNull { it as? Map<*, *> }
                         .orEmpty()
                     val questions = rawQuestions.mapIndexed { qIdx, qMap ->
+                        val text = (qMap["answerText"] as? String
+                            ?: qMap["answer"] as? String
+                            ?: "").trim()
+                        val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
                         ListeningQuestion(
                             number = (qMap["number"] as? Number)?.toInt() ?: (qIdx + 1),
-                            prefix = qMap["prefix"] as? String ?: "",
-                            answer = qMap["answer"] as? String ?: "",
-                            suffix = qMap["suffix"] as? String ?: "",
-                            translation = qMap["translation"] as? String ?: ""
+                            audioRes = R.raw.listen_sample,
+                            answerWords = words,
+                            answerText = text
                         )
                     }
                     ListeningExam(
