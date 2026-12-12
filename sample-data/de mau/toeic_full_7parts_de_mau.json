@@ -1,0 +1,314 @@
+{
+  "title": "TOEIC Full 7 Parts Mock Test (de mau)",
+  "groups": [
+    {
+      "part": 1,
+      "groupId": "p1_g1",
+      "hideOptions": true,
+      "imageUrl": "assets/exams/de_mau/pic_part1_1.png",
+      "audioUrl": "assets/exams/de_mau/voice_part1_1.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": ["A", "B", "C", "D"],
+          "answerKey": [
+            "A woman is watering plants.",
+            "A woman is typing on a laptop.",
+            "A woman is carrying boxes.",
+            "A woman is talking on the phone."
+          ],
+          "correctIndex": 1,
+          "explanation": "Trong tranh, người phụ nữ đang gõ máy tính xách tay.",
+          "hideOptions": true
+        }
+      ]
+    },
+    {
+      "part": 1,
+      "groupId": "p1_g2",
+      "hideOptions": true,
+      "imageUrl": "assets/exams/de_mau/pic_part1_2.png",
+      "audioUrl": "assets/exams/de_mau/voice_part1_2.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": ["A", "B", "C", "D"],
+          "answerKey": [
+            "People are boarding a bus.",
+            "People are waiting in line.",
+            "People are crossing the street.",
+            "People are sitting in a cafe."
+          ],
+          "correctIndex": 0,
+          "explanation": "Hình mô tả nhóm người đang lên xe buýt.",
+          "hideOptions": true
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groupId": "p2_g1",
+      "hideOptions": true,
+      "audioUrl": "assets/exams/de_mau/voice_part2_1.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": ["A", "B", "C"],
+          "answerKey": [
+            "At 3:00 P.M. in Room 4B.",
+            "Yes, I met him yesterday.",
+            "It was very informative."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu hỏi về thời gian/địa điểm → đáp án A phù hợp.",
+          "hideOptions": true
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groupId": "p2_g2",
+      "hideOptions": true,
+      "audioUrl": "assets/exams/de_mau/voice_part2_2.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": ["A", "B", "C"],
+          "answerKey": [
+            "I'll send the revised file tonight.",
+            "The cafeteria opens at noon.",
+            "She works in accounting."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu hỏi về việc gửi tài liệu → đáp án A trả lời trực tiếp.",
+          "hideOptions": true
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groupId": "p2_g3",
+      "hideOptions": true,
+      "audioUrl": "assets/exams/de_mau/voice_part2_3.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": ["A", "B", "C"],
+          "answerKey": [
+            "Because the printer was out of paper.",
+            "Near the main entrance.",
+            "About fifteen pages."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu hỏi 'Why' → đáp án A nêu lý do.",
+          "hideOptions": true
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "groupId": "p3_g1",
+      "hideOptions": false,
+      "audioUrl": "assets/exams/de_mau/voice_part3_1.mp3",
+      "questions": [
+        {
+          "content": "Where does the conversation most likely take place?",
+          "options": ["At a hotel", "At a pharmacy", "At an airport", "At a bank"],
+          "correctIndex": 0,
+          "explanation": "Người nói nhắc đến check-in và room key."
+        },
+        {
+          "content": "What does the man request?",
+          "options": ["A late checkout", "An extra towel", "A taxi", "A receipt"],
+          "correctIndex": 0,
+          "explanation": "Người đàn ông xin trả phòng muộn (late checkout)."
+        },
+        {
+          "content": "What will the woman do next?",
+          "options": [
+            "Update the reservation system",
+            "Call a taxi for the guest",
+            "Prepare the bill in cash",
+            "Show him to another room"
+          ],
+          "correctIndex": 0,
+          "explanation": "Người phụ nữ sẽ cập nhật hệ thống đặt phòng."
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "groupId": "p3_g2",
+      "hideOptions": false,
+      "audioUrl": "assets/exams/de_mau/voice_part3_2.mp3",
+      "questions": [
+        {
+          "content": "What problem is discussed?",
+          "options": [
+            "A delayed product shipment",
+            "A broken air conditioner",
+            "A missing invoice",
+            "A canceled meeting"
+          ],
+          "correctIndex": 0,
+          "explanation": "Cuộc hội thoại nói về lô hàng bị chậm."
+        },
+        {
+          "content": "When is the shipment now expected?",
+          "options": ["Next Monday", "This afternoon", "Tomorrow morning", "In two weeks"],
+          "correctIndex": 0,
+          "explanation": "Lô hàng dự kiến đến vào thứ Hai tới."
+        },
+        {
+          "content": "What does the woman suggest?",
+          "options": [
+            "Notify the customers by email",
+            "Cancel all pending orders",
+            "Order from another supplier",
+            "Offer a store discount"
+          ],
+          "correctIndex": 0,
+          "explanation": "Người phụ nữ đề xuất gửi email thông báo cho khách."
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "groupId": "p4_g1",
+      "hideOptions": false,
+      "audioUrl": "assets/exams/de_mau/voice_part4_1.mp3",
+      "questions": [
+        {
+          "content": "What is the purpose of the announcement?",
+          "options": [
+            "To announce a flight delay",
+            "To introduce a new manager",
+            "To advertise a store sale",
+            "To cancel a workshop"
+          ],
+          "correctIndex": 0,
+          "explanation": "Thông báo chuyến bay bị hoãn."
+        },
+        {
+          "content": "What should passengers do?",
+          "options": [
+            "Check the departure boards for updates",
+            "Leave the terminal immediately",
+            "Collect refunds at the ticket counter",
+            "Board through gate twelve now"
+          ],
+          "correctIndex": 0,
+          "explanation": "Hành khách được yêu cầu theo dõi bảng khởi hành."
+        },
+        {
+          "content": "When is the new departure time?",
+          "options": ["7:45 P.M.", "5:00 P.M.", "6:15 A.M.", "9:30 P.M."],
+          "correctIndex": 0,
+          "explanation": "Giờ khởi hành mới là 7:45 tối."
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "groupId": "p5_g1",
+      "hideOptions": false,
+      "questions": [
+        {
+          "content": "The marketing team will _____ the campaign results at Friday's meeting.",
+          "options": ["present", "presents", "presenting", "presented"],
+          "correctIndex": 0,
+          "explanation": "Sau will dùng động từ nguyên mẫu: present."
+        },
+        {
+          "content": "Please submit your expense report _____ Friday afternoon.",
+          "options": ["by", "until", "since", "during"],
+          "correctIndex": 0,
+          "explanation": "'by Friday afternoon' = trước hoặc vào chiều thứ Sáu."
+        },
+        {
+          "content": "Ms. Park is _____ for coordinating the volunteer schedule.",
+          "options": ["responsible", "responsibility", "responsibly", "respond"],
+          "correctIndex": 0,
+          "explanation": "Cần tính từ 'responsible' sau động từ to be."
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "groupId": "p6_g1",
+      "hideOptions": false,
+      "passage": "Dear Customers,\n\nWe are pleased to announce that our downtown store will reopen [1] Monday, March 3. Renovations are complete, and we look forward to welcoming you back. [2] Please note that parking validation will be available for purchases over $30. [3] Thank you for your continued support.",
+      "questions": [
+        {
+          "content": "Choose the best word for blank [1].",
+          "options": ["on", "in", "at", "by"],
+          "correctIndex": 0,
+          "explanation": "'on + ngày/tháng' là cấu trúc đúng."
+        },
+        {
+          "content": "Choose the best sentence for blank [2].",
+          "options": [
+            "A special discount will be offered during opening week.",
+            "Our warehouse is closed for inventory.",
+            "Employees must wear identification badges.",
+            "The elevator is currently under repair."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu về ưu đãi tuần khai trương nối mạch với thông báo mở lại cửa hàng."
+        },
+        {
+          "content": "Choose the best phrase for blank [3].",
+          "options": [
+            "We appreciate your patience during the renovation.",
+            "Please call to cancel your reservation.",
+            "Return all borrowed equipment immediately.",
+            "Applications are due next Friday."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu cảm ơn sự kiên nhẫn phù hợp nhất với đoạn kết thư."
+        }
+      ]
+    },
+    {
+      "part": 7,
+      "groupId": "p7_g1",
+      "hideOptions": false,
+      "passage": "NOTICE: Library Study Room Booking\n\nStarting April 1, study rooms on the second floor may be reserved online up to seven days in advance. Each booking is limited to two hours. Students must present a valid campus ID at the front desk before entering the room. Unclaimed rooms will be released 15 minutes after the reservation start time.",
+      "questions": [
+        {
+          "content": "How far in advance can rooms be reserved?",
+          "options": [
+            "Up to seven days",
+            "Up to two hours",
+            "Up to fifteen minutes",
+            "Up to one month"
+          ],
+          "correctIndex": 0,
+          "explanation": "Thông báo ghi 'up to seven days in advance'."
+        },
+        {
+          "content": "What must students show before entering?",
+          "options": [
+            "A valid campus ID",
+            "A printed receipt",
+            "A library card only",
+            "A faculty signature"
+          ],
+          "correctIndex": 0,
+          "explanation": "Phải xuất trình thẻ sinh viên hợp lệ."
+        },
+        {
+          "content": "When are unclaimed rooms released?",
+          "options": [
+            "15 minutes after the reservation start time",
+            "At the end of the day",
+            "After two hours of use",
+            "Seven days later"
+          ],
+          "correctIndex": 0,
+          "explanation": "Phòng không nhận sẽ được nhả sau 15 phút kể từ giờ bắt đầu đặt."
+        }
+      ]
+    }
+  ]
+}

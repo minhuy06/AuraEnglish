@@ -61,12 +61,17 @@ class PracticeBookmarkedActivity : AppCompatActivity() {
             val examId = intent.getStringExtra(PracticeSession.EXTRA_EXAM_ID)
                 ?: PracticeSession.currentExamId
             PracticeSession.activePart = q.part
+            // Quay về đúng 1 màn làm bài đang mở, không xếp chồng Part5 → Bookmark → Part5…
             startActivity(
                 Intent(this, PracticePart5Activity::class.java)
                     .putExtra(PracticeSession.EXTRA_EXAM_ID, examId)
+                    .putExtra(PracticeSession.EXTRA_SET_ID, PracticeSession.setId)
+                    .putExtra(PracticeSession.EXTRA_SUB_EXAM_ID, PracticeSession.subExamId)
                     .putExtra(PracticeSession.EXTRA_PART_NUMBER, q.part)
                     .putExtra(PracticeSession.EXTRA_QUESTION_NUMBER, q.number)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             )
+            finish()
         }
         binding.listContainer.apply {
             layoutManager = LinearLayoutManager(this@PracticeBookmarkedActivity)

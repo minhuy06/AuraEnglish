@@ -108,6 +108,27 @@ class PracticePart5Activity : AppCompatActivity() {
         showQuestion(currentNumber)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // Mở lại từ danh sách đánh dấu: nhảy tới câu được chọn, không tạo thêm Activity
+        intent.getStringExtra(PracticeSession.EXTRA_SET_ID)?.takeIf { it.isNotBlank() }?.let {
+            PracticeSession.setId = it
+        }
+        intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID)?.let {
+            PracticeSession.subExamId = it
+        }
+        val number = intent.getIntExtra(
+            PracticeSession.EXTRA_QUESTION_NUMBER,
+            currentNumber
+        )
+        PracticeSession.activePart = intent.getIntExtra(
+            PracticeSession.EXTRA_PART_NUMBER,
+            PracticeSession.questionByNumber(number)?.part ?: PracticeSession.activePart
+        )
+        showQuestion(number)
+    }
+
     override fun onPause() {
         persistDraft()
         super.onPause()
