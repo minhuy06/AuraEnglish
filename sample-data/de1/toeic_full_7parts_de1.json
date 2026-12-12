@@ -1,0 +1,286 @@
+{
+  "title": "TOEIC Full 7 Parts Mock Test (de1)",
+  "groups": [
+    {
+      "part": 1,
+      "groupId": "p1_g1",
+      "imageUrl": "sample-data/de1/pic_part1_1.png",
+      "audioUrl": "sample-data/de1/voice_part1_1.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": [
+            "A man is holding a clipboard.",
+            "A man is closing a window.",
+            "A man is sitting on a bench.",
+            "A man is answering a phone."
+          ],
+          "correctIndex": 0,
+          "explanation": "Người đàn ông đang cầm bảng kẹp giấy (clipboard) trong văn phòng."
+        }
+      ]
+    },
+    {
+      "part": 1,
+      "groupId": "p1_g2",
+      "imageUrl": "sample-data/de1/pic_part1_2.png",
+      "audioUrl": "sample-data/de1/voice_part1_2.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": [
+            "Two people are sharing a meal.",
+            "Two people are looking at a laptop.",
+            "Two people are packing boxes.",
+            "Two people are walking outdoors."
+          ],
+          "correctIndex": 1,
+          "explanation": "Hai đồng nghiệp đang cùng nhìn vào màn hình máy tính xách tay."
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groupId": "p2_g1",
+      "audioUrl": "sample-data/de1/voice_part2_1.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": [
+            "On the top of your desk.",
+            "Since last Tuesday.",
+            "About twenty copies."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu hỏi 'Where' hỏi địa điểm, đáp án A ('Trên mặt bàn của bạn') trả lời phù hợp nhất."
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "groupId": "p2_g2",
+      "audioUrl": "sample-data/de1/voice_part2_2.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": [
+            "Sure, what time does it start?",
+            "The train was delayed.",
+            "I prefer green tea."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu hỏi nhờ làm thay ca ('Could you cover my shift...'), đáp án A đồng ý và hỏi giờ bắt đầu."
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "groupId": "p3_g1",
+      "audioUrl": "sample-data/de1/voice_part3_1.mp3",
+      "questions": [
+        {
+          "content": "Why is the man in a hurry?",
+          "options": [
+            "His train is departing soon.",
+            "He has an urgent client call.",
+            "His parking meter is expiring.",
+            "He needs to return a rental car."
+          ],
+          "correctIndex": 0,
+          "explanation": "Người đàn ông nói chuyến tàu của ông ấy sẽ khởi hành sau 25 phút nữa."
+        },
+        {
+          "content": "What does the woman offer to prepare quickly?",
+          "options": [
+            "A grilled chicken sandwich and iced coffee",
+            "A hot soup and a salad",
+            "A fruit cup and bottled water",
+            "A breakfast wrap and tea"
+          ],
+          "correctIndex": 0,
+          "explanation": "Người phụ nữ gợi ý làm nhanh 'grilled chicken sandwich and iced coffee' trong khoảng 5 phút."
+        },
+        {
+          "content": "What does the man decide to do?",
+          "options": [
+            "Take his order to go",
+            "Eat inside the café",
+            "Cancel his meal",
+            "Wait for a later train"
+          ],
+          "correctIndex": 0,
+          "explanation": "Khi được hỏi mang đi ('to go') không, người đàn ông đồng ý ('Yes, please')."
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "groupId": "p3_g2",
+      "audioUrl": "sample-data/de1/voice_part3_2.mp3",
+      "questions": [
+        {
+          "content": "What problem does the woman mention?",
+          "options": [
+            "An office printer is jammed.",
+            "A training room is overbooked.",
+            "Some handouts were lost in transit.",
+            "Her computer battery died."
+          ],
+          "correctIndex": 0,
+          "explanation": "Người phụ nữ cho biết máy in ở tầng 3 bị kẹt giấy ('jammed again')."
+        },
+        {
+          "content": "What does the man offer to do?",
+          "options": [
+            "Inspect the printer",
+            "Lead the training session",
+            "Order new ink cartridges",
+            "Deliver the handouts"
+          ],
+          "correctIndex": 0,
+          "explanation": "Người đàn ông nói 'Let me take a look' để kiểm tra máy in."
+        },
+        {
+          "content": "What will the woman do just in case?",
+          "options": [
+            "Send the file to the copy room",
+            "Cancel the training session",
+            "Buy a new printer",
+            "Ask David to print later"
+          ],
+          "correctIndex": 0,
+          "explanation": "Người phụ nữ nói sẽ gửi file sang phòng photocopy phòng trường hợp máy in không sửa kịp."
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "groupId": "p4_g1",
+      "audioUrl": "sample-data/de1/voice_part4_1.mp3",
+      "questions": [
+        {
+          "content": "Who is most likely the speaker?",
+          "options": [
+            "A project or design team lead",
+            "A travel agency representative",
+            "A building security officer",
+            "A human resources recruiter"
+          ],
+          "correctIndex": 0,
+          "explanation": "Người nói chủ trì buổi 'product design review' và yêu cầu tải bản mẫu ('prototypes') lên thư mục chung."
+        },
+        {
+          "content": "When is the client demo now scheduled to take place?",
+          "options": [
+            "Next Tuesday afternoon",
+            "This Friday morning",
+            "Thursday evening",
+            "Next Monday morning"
+          ],
+          "correctIndex": 0,
+          "explanation": "Buổi demo khách hàng được dời sang 'next Tuesday at 2:00 P.M.'."
+        },
+        {
+          "content": "What are listeners asked to do by Thursday evening?",
+          "options": [
+            "Upload their latest prototypes",
+            "Book conference room tickets",
+            "Send out customer surveys",
+            "Review the budget spreadsheet"
+          ],
+          "correctIndex": 0,
+          "explanation": "Người nghe được yêu cầu tải bản mẫu mới nhất lên thư mục chung trước tối thứ Năm."
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "groupId": "p5_g1",
+      "questions": [
+        {
+          "content": "The quarterly budget must be approved _____ the finance committee.",
+          "options": ["by", "with", "from", "at"],
+          "correctIndex": 0,
+          "explanation": "Câu bị động dùng 'by' trước tác nhân thực hiện hành động."
+        },
+        {
+          "content": "Ms. Tran is _____ responsible for coordinating international shipments.",
+          "options": ["primarily", "primary", "primacy", "primarilys"],
+          "correctIndex": 0,
+          "explanation": "Cần trạng từ ('primarily') đứng trước tính từ 'responsible' để bổ nghĩa."
+        },
+        {
+          "content": "All conference attendees must register _____ they enter the main hall.",
+          "options": ["before", "during", "among", "toward"],
+          "correctIndex": 0,
+          "explanation": "'before' là liên từ phù hợp nối hai mệnh đề chỉ trình tự thời gian."
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "groupId": "p6_g1",
+      "passage": "Dear Ms. Nguyen,\n\nThank you for applying to AuraTech. We are pleased to inform you that your interview has been scheduled [1] next Monday at 10:00 A.M. Please bring a copy of your portfolio [2]. [3] If you need to reschedule, please let us know at least twenty-four hours in advance.",
+      "questions": [
+        {
+          "content": "Choose the best word for blank [1].",
+          "options": ["for", "in", "by", "since"],
+          "correctIndex": 0,
+          "explanation": "Cấu trúc 'be scheduled for + thời gian'."
+        },
+        {
+          "content": "Choose the best phrase for blank [2].",
+          "options": ["with you", "of yourself", "for them", "at once"],
+          "correctIndex": 0,
+          "explanation": "'bring something with you' nghĩa là mang theo bên mình."
+        },
+        {
+          "content": "Choose the best sentence for blank [3].",
+          "options": [
+            "The interview will take approximately forty minutes.",
+            "Our cafeteria is closed for renovations this week.",
+            "Please submit your tax forms by the end of the month.",
+            "We appreciate your previous feedback on our software."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu về thời lượng buổi phỏng vấn (40 phút) nối mạch lạc nhất với thông báo lịch phỏng vấn và hướng dẫn dời lịch."
+        }
+      ]
+    },
+    {
+      "part": 7,
+      "groupId": "p7_g1",
+      "passage": "NOTICE: Main Office Elevator Maintenance\n\nPlease be advised that Elevator B will be out of service on Thursday, October 12, from 9:00 A.M. to 2:00 P.M. for routine safety inspection. Staff and visitors are kindly asked to use Elevator A or the stairwell during this period.",
+      "questions": [
+        {
+          "content": "Why will Elevator B be unavailable?",
+          "options": [
+            "For a routine safety inspection",
+            "Because of a power outage",
+            "To replace the floor tiles",
+            "Due to a fire drill"
+          ],
+          "correctIndex": 0,
+          "explanation": "Thông báo ghi rõ 'for routine safety inspection'."
+        },
+        {
+          "content": "How long will the maintenance last?",
+          "options": ["3 hours", "4 hours", "5 hours", "6 hours"],
+          "correctIndex": 2,
+          "explanation": "Từ 9:00 A.M. đến 2:00 P.M. là 5 tiếng."
+        },
+        {
+          "content": "What alternative is suggested for reaching different floors?",
+          "options": [
+            "Using Elevator A or the stairwell",
+            "Entering through the side loading dock",
+            "Waiting until after 2:00 P.M.",
+            "Using the service freight lift"
+          ],
+          "correctIndex": 0,
+          "explanation": "Thông báo khuyên nhân viên và khách dùng 'Elevator A or the stairwell'."
+        }
+      ]
+    }
+  ]
+}
