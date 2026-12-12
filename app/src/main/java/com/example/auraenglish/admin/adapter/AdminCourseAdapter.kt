@@ -2,7 +2,6 @@ package com.example.auraenglish.admin.adapter
 
 import android.content.res.ColorStateList
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
@@ -40,7 +39,6 @@ class AdminCourseAdapter(
 
         fun bind(item: AdminCourseUiModel) = with(binding) {
             val ctx = root.context
-            btnCourseDelete.visibility = View.GONE
             tvCourseSkillTag.text = item.skillTag
             tvCourseName.text = item.title
             tvCourseStats.text = if (item.isPublished || item.skill == AdminCourseSkill.LISTEN) {
@@ -49,47 +47,17 @@ class AdminCourseAdapter(
                 ctx.getString(R.string.admin_course_unpublished_meta)
             }
 
-            if (item.skill == AdminCourseSkill.LISTEN) {
-                applyListenActions(item)
-                return@with
+            val manageLabelRes = when (item.skill) {
+                AdminCourseSkill.VOCAB -> R.string.admin_course_action_manage_vocab
+                AdminCourseSkill.GRAMMAR -> R.string.admin_course_action_manage_grammar
+                else -> R.string.admin_course_action_manage_listen
             }
+            btnCoursePrimaryAction.setText(manageLabelRes)
+            btnCoursePrimaryAction.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary_soft))
+            btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_primary))
+            btnCourseEdit.setText(R.string.admin_action_edit)
 
-            if (item.isPublished) {
-                tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_published)
-                tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_free_badge)
-                tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_success))
-
-                val manageLabelRes = when (item.skill) {
-                    AdminCourseSkill.VOCAB -> R.string.admin_course_action_manage_vocab
-                    AdminCourseSkill.GRAMMAR -> R.string.admin_course_action_manage_grammar
-                    else -> R.string.admin_course_action_manage_listen
-                }
-                btnCoursePrimaryAction.setText(manageLabelRes)
-                btnCoursePrimaryAction.backgroundTintList =
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary_soft))
-                btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_primary))
-
-                btnCourseDangerAction.setText(R.string.admin_course_action_hide)
-            } else {
-                tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_draft)
-                tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_price_badge)
-                tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_price_text))
-
-                btnCoursePrimaryAction.setText(R.string.admin_course_action_publish)
-                btnCoursePrimaryAction.backgroundTintList =
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary))
-                btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.white))
-
-                btnCourseDangerAction.setText(R.string.admin_course_action_delete)
-            }
-
-            btnCoursePrimaryAction.setOnClickDebounced { onPrimaryAction(item) }
-            btnCourseEdit.setOnClickDebounced { onEditClick(item) }
-            btnCourseDangerAction.setOnClickDebounced { onDangerAction(item) }
-        }
-
-        private fun ItemAdminCourseBinding.applyListenActions(item: AdminCourseUiModel) {
-            val ctx = root.context
             if (item.isPublished) {
                 tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_published)
                 tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_free_badge)
@@ -107,16 +75,11 @@ class AdminCourseAdapter(
                     ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary))
                 btnCourseDangerAction.setTextColor(ContextCompat.getColor(ctx, R.color.white))
             }
-            btnCourseEdit.text = "Sửa"
-            btnCoursePrimaryAction.setText(R.string.admin_course_action_manage_listen)
-            btnCoursePrimaryAction.backgroundTintList =
-                ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary_soft))
-            btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_primary))
-            btnCourseDelete.visibility = View.VISIBLE
+
             btnCoursePrimaryAction.setOnClickDebounced { onPrimaryAction(item) }
             btnCourseEdit.setOnClickDebounced { onEditClick(item) }
             btnCourseDangerAction.setOnClickDebounced { onDangerAction(item) }
-            btnCourseDelete.setOnClickDebounced { onDeleteClick(item) }
+            btnCourseDeleteTop.setOnClickDebounced { onDeleteClick(item) }
         }
     }
 

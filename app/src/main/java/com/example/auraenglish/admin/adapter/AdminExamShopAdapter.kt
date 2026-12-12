@@ -1,5 +1,6 @@
 package com.example.auraenglish.admin.adapter
 
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
@@ -61,11 +62,17 @@ class AdminExamShopAdapter(
             if (item.isSelling) {
                 tvStatus.text = ctx.getString(R.string.admin_status_selling, item.revenueLabel)
                 tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.admin_success))
-                btnStopSelling.text = ctx.getString(R.string.admin_action_stop_selling)
+                btnStopSelling.text = ctx.getString(R.string.admin_course_action_hide)
+                btnStopSelling.backgroundTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_danger_soft))
+                btnStopSelling.setTextColor(ContextCompat.getColor(ctx, R.color.admin_danger))
             } else {
                 tvStatus.text = ctx.getString(R.string.admin_status_stopped)
                 tvStatus.setTextColor(ContextCompat.getColor(ctx, R.color.admin_text_muted))
-                btnStopSelling.text = ctx.getString(R.string.admin_action_resume_selling)
+                btnStopSelling.text = ctx.getString(R.string.admin_course_action_publish)
+                btnStopSelling.backgroundTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary))
+                btnStopSelling.setTextColor(ContextCompat.getColor(ctx, R.color.white))
             }
 
             btnManage.text = if (item.examCount > 0) {
@@ -89,19 +96,28 @@ class AdminExamShopAdapter(
             val ctx = root.context
             tvTitle.text = item.title
             tvMeta.text = item.meta
-            tvStatus.text = if (item.isSelling) {
-                ctx.getString(
+            if (item.isSelling) {
+                tvStatus.text = ctx.getString(
                     R.string.admin_status_attempts,
                     "${item.attemptCount} lượt",
                     "${item.avgScore}/990"
                 )
+                btnDelete.text = ctx.getString(R.string.admin_course_action_hide)
+                btnDelete.backgroundTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_danger_soft))
+                btnDelete.setTextColor(ContextCompat.getColor(ctx, R.color.admin_danger))
             } else {
-                ctx.getString(R.string.admin_status_stopped)
+                tvStatus.text = ctx.getString(R.string.admin_status_stopped)
+                btnDelete.text = ctx.getString(R.string.admin_course_action_publish)
+                btnDelete.backgroundTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary))
+                btnDelete.setTextColor(ContextCompat.getColor(ctx, R.color.white))
             }
 
             btnQuestions.setOnClickListener { onManageQuestions(item) }
             btnEdit.setOnClickListener { onEditFreeExam(item) }
-            btnDelete.setOnClickListener { onDeleteExam(item) }
+            btnDelete.setOnClickListener { onToggleSelling(item) }
+            btnDeleteTop.setOnClickListener { onDeleteExam(item) }
         }
     }
 

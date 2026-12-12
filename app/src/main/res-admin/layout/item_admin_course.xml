@@ -27,12 +27,27 @@
         android:id="@+id/tvCourseStatusBadge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
         android:background="@drawable/bg_admin_free_badge"
         android:fontFamily="@font/be_vietnam_pro_bold"
         android:paddingHorizontal="10dp"
         android:paddingVertical="3dp"
         android:textColor="@color/admin_success"
         android:textSize="11sp"
+        app:layout_constraintBottom_toBottomOf="@id/tvCourseSkillTag"
+        app:layout_constraintEnd_toStartOf="@id/btnCourseDeleteTop"
+        app:layout_constraintTop_toTopOf="@id/tvCourseSkillTag" />
+
+    <TextView
+        android:id="@+id/btnCourseDeleteTop"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="4dp"
+        android:paddingVertical="4dp"
+        android:text="Xóa"
+        android:textColor="@color/admin_danger"
+        android:textSize="13sp"
+        android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="@id/tvCourseSkillTag"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="@id/tvCourseSkillTag" />
@@ -107,19 +122,6 @@
             android:maxLines="1"
             android:minWidth="0dp"
             android:paddingHorizontal="4dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnCourseDelete"
-            style="@style/Widget.AuraEnglish.AdminDangerButton"
-            android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="4dp"
-            android:layout_weight="0.7"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:paddingHorizontal="4dp"
-            android:text="@string/admin_course_action_delete"
-            android:visibility="gone" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

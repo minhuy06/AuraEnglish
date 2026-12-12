@@ -58,6 +58,18 @@
                 android:textColor="@color/admin_success"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnDeleteTop"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:text="Xóa"
+                android:textColor="@color/admin_danger"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
@@ -119,7 +131,7 @@
                 android:layout_weight="0.85"
                 android:maxLines="1"
                 android:paddingHorizontal="6dp"
-                android:text="@string/admin_action_delete"
+                android:text="@string/admin_course_action_publish"
                 android:textSize="11.5sp" />
         </LinearLayout>
     </LinearLayout>
