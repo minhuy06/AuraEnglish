@@ -204,7 +204,9 @@ class DashboardCategoryActivity : AppCompatActivity() {
     }
 
     private fun observeListeningExams() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
         listeningListener = listeningRepository.observeListeningExams(
+            uid = uid,
             onUpdate = { exams ->
                 listeningExams = exams
                 if (filter == CourseFilter.LISTEN || filter == CourseFilter.ALL) {
@@ -246,7 +248,6 @@ class DashboardCategoryActivity : AppCompatActivity() {
         }
         val exams = if (showExams) filteredExams() else emptyList()
         val lessons = if (showListen) {
-            listeningExams.forEach { ListeningSession.refreshProgress(it) }
             filteredListen()
         } else {
             emptyList()

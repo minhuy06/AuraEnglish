@@ -45,12 +45,21 @@ class ListeningExamAdapter(
                     tvStatus.setTextColor(ctx.getColor(R.color.practice_text_secondary))
                 }
                 ListenStatus.DOING -> {
-                    tvStatus.text = ctx.getString(R.string.listen_status_doing, item.answeredCount)
+                    tvStatus.text = ctx.getString(
+                        R.string.listen_status_doing,
+                        item.answeredCount,
+                        item.questions.size
+                    )
                     tvStatus.setBackgroundResource(R.drawable.bg_practice_status_doing)
                     tvStatus.setTextColor(ctx.getColor(R.color.practice_chip_progress_text))
                 }
                 ListenStatus.DONE -> {
-                    tvStatus.text = ctx.getString(R.string.listen_status_done, item.correctCount)
+                    val total = item.questions.size.coerceAtLeast(item.answeredCount)
+                    tvStatus.text = ctx.getString(
+                        R.string.listen_status_done,
+                        item.correctCount,
+                        total
+                    )
                     tvStatus.setBackgroundResource(R.drawable.bg_practice_status_done)
                     tvStatus.setTextColor(ctx.getColor(R.color.practice_chip_done_text))
                 }

@@ -7,28 +7,77 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.tasks.await
 
+private data class ListenAttemptMark(
+    val correct: Int,
+    val total: Int,
+    val at: Long
+)
+
 // Repository Firestore cho phân hệ Nghe chép chính tả (`listening_exams`, `exam_attempts`)
 class ListeningFirestoreRepository {
 
     private val db = FirebaseProvider.db
 
     fun observeListeningExams(
+        uid: String?,
         onUpdate: (List<ListeningExam>) -> Unit,
         onError: (Exception) -> Unit
     ): ListenerRegistration {
-        return db.collection(FirestoreCollections.LISTENING_EXAMS)
+        var exams = emptyList<ListeningExam>()
+        var marks = emptyMap<String, ListenAttemptMark>()
+        var examsReady = false
+
+        fun publish() {
+            if (!examsReady) return
+            onUpdate(applyAttemptMarks(exams, marks))
+        }
+
+        val examReg = db.collection(FirestoreCollections.LISTENING_EXAMS)
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snap, error ->
                 if (error != null) {
                     onError(error)
                     return@addSnapshotListener
                 }
-                val docs = snap?.documents.orEmpty()
-                val exams = docs.mapIndexed { idx, doc ->
+                exams = snap?.documents.orEmpty().mapIndexed { idx, doc ->
                     mapExam(doc.id, doc.data.orEmpty(), idx)
                 }
-                onUpdate(exams)
+                examsReady = true
+                publish()
             }
+
+        val attemptReg = if (uid.isNullOrBlank()) {
+            null
+        } else {
+            db.collection(FirestoreCollections.EXAM_ATTEMPTS)
+                .whereEqualTo("uid", uid)
+                .addSnapshotListener { snap, error ->
+                    if (error != null) {
+                        onError(error)
+                        return@addSnapshotListener
+                    }
+                    val next = linkedMapOf<String, ListenAttemptMark>()
+                    snap?.documents.orEmpty().forEach { doc ->
+                        if (doc.getString("type") != "LISTENING") return@forEach
+                        val examId = doc.getString("examId").orEmpty()
+                        if (examId.isBlank()) return@forEach
+                        val mark = ListenAttemptMark(
+                            correct = (doc.get("correctCount") as? Number)?.toInt() ?: 0,
+                            total = (doc.get("totalCount") as? Number)?.toInt() ?: 0,
+                            at = doc.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                        )
+                        val current = next[examId]
+                        if (current == null || mark.at >= current.at) next[examId] = mark
+                    }
+                    marks = next
+                    publish()
+                }
+        }
+
+        return ListenerRegistration {
+            examReg.remove()
+            attemptReg?.remove()
+        }
     }
 
     suspend fun loadExam(examId: String): Result<ListeningExam> {
@@ -45,6 +94,22 @@ class ListeningFirestoreRepository {
             Result.success(exam)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private fun applyAttemptMarks(
+        exams: List<ListeningExam>,
+        marks: Map<String, ListenAttemptMark>
+    ): List<ListeningExam> {
+        if (marks.isEmpty()) return exams
+        return exams.map { exam ->
+            val mark = marks[exam.id] ?: return@map exam
+            val total = exam.questions.size.coerceAtLeast(mark.total)
+            exam.copy(
+                status = ListenStatus.DONE,
+                answeredCount = total,
+                correctCount = mark.correct.coerceIn(0, total.coerceAtLeast(mark.correct))
+            )
         }
     }
 

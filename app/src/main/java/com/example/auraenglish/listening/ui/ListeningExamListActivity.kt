@@ -10,6 +10,8 @@ import androidx.core.view.isVisible
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityListeningExamListBinding
 import com.example.auraenglish.listening.adapter.ListeningExamAdapter
 import com.example.auraenglish.listening.data.ListeningFirestoreRepository
@@ -65,9 +67,10 @@ class ListeningExamListActivity : AppCompatActivity() {
     }
 
     private fun observeExams() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
         listener = repository.observeListeningExams(
+            uid = uid,
             onUpdate = { exams ->
-                exams.forEach { ListeningSession.refreshProgress(it) }
                 adapter.submitList(exams.toList())
                 binding.tvEmpty.isVisible = exams.isEmpty()
             },
