@@ -92,11 +92,17 @@ class AdminCourseAdapter(
                 tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_free_badge)
                 tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_success))
                 btnCourseDangerAction.setText(R.string.admin_course_action_hide)
+                btnCourseDangerAction.backgroundTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_danger_soft))
+                btnCourseDangerAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_danger))
             } else {
                 tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_draft)
                 tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_price_badge)
                 tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_price_text))
-                btnCourseDangerAction.setText(R.string.admin_course_action_delete)
+                btnCourseDangerAction.setText(R.string.admin_course_action_publish)
+                btnCourseDangerAction.backgroundTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary))
+                btnCourseDangerAction.setTextColor(ContextCompat.getColor(ctx, R.color.white))
             }
             btnCoursePrimaryAction.setText(R.string.admin_course_action_manage_listen)
             btnCoursePrimaryAction.backgroundTintList =

@@ -131,6 +131,21 @@ class AdminCourseContentRepository {
         }
     }
 
+    fun observePublished(
+        courseId: String,
+        onUpdate: (Boolean) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        return db.collection(FirestoreCollections.COURSES).document(courseId)
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                onUpdate(snap?.getBoolean("isPublished") == true)
+            }
+    }
+
     fun observeTopics(
         courseId: String,
         onUpdate: (List<CourseTopic>) -> Unit,

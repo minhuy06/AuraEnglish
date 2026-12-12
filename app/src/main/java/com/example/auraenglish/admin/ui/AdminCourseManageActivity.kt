@@ -150,6 +150,11 @@ class AdminCourseManageActivity : AppCompatActivity() {
     }
 
     private fun handleDangerAction(course: AdminCourseUiModel) {
+        if (course.skill == AdminCourseSkill.LISTEN && !course.isPublished) {
+            viewModel.setPublished(course.id, true)
+            showToast("Đã xuất bản. Học viên thấy các bài nghe đã có câu.")
+            return
+        }
         if (course.isPublished) {
             viewModel.setPublished(course.id, false)
             showToast(getString(R.string.admin_toast_course_hidden, course.title))

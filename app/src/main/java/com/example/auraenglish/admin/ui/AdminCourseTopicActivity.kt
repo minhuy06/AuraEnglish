@@ -43,6 +43,8 @@ class AdminCourseTopicActivity : AppCompatActivity() {
 
     private var topicListener: ListenerRegistration? = null
     private var lessonListener: ListenerRegistration? = null
+    private var publishListener: ListenerRegistration? = null
+    private var published: Boolean = false
 
     private val topicAdapter = TopicAdapter()
     private val lessonAdapter = LessonAdapter()
@@ -86,6 +88,21 @@ class AdminCourseTopicActivity : AppCompatActivity() {
             }
         }
         binding.btnImport.setOnClickListener { showImportDialog() }
+        binding.btnPublish.setOnClickListener { togglePublish() }
+        binding.btnDeleteCourse.setOnClickListener { confirmDeleteCourse() }
+
+        publishListener = repository.observePublished(
+            courseId,
+            onUpdate = { isPublished ->
+                published = isPublished
+                binding.btnPublish.text = if (isPublished) {
+                    "Đang hiện với học viên • Ẩn"
+                } else {
+                    "Xuất bản để học viên thấy"
+                }
+            },
+            onError = { toast(it.message ?: "Không đọc được trạng thái xuất bản") }
+        )
 
         binding.rvTopics.layoutManager = LinearLayoutManager(this)
         binding.rvTopics.adapter = topicAdapter
@@ -173,6 +190,34 @@ class AdminCourseTopicActivity : AppCompatActivity() {
         binding.tvEmpty.isVisible = lesson.questions.isEmpty()
         binding.tvEmpty.text = "Bài này chưa có câu."
         binding.tvLessonHeader.setOnClickListener { showLessons() }
+    }
+
+    private fun confirmDeleteCourse() {
+        AlertDialog.Builder(this)
+            .setTitle("Xóa khóa nghe?")
+            .setMessage("Xóa khóa cùng toàn bộ chủ đề và bài học. Học viên sẽ không còn thấy các bài này.")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xóa") { _, _ ->
+                lifecycleScope.launch {
+                    val result = repository.deleteCourse(courseId)
+                    if (result.isSuccess) finish() else toast(result.exceptionOrNull()?.message ?: "Không xóa được khóa")
+                }
+            }
+            .show()
+    }
+
+    private fun togglePublish() {
+        lifecycleScope.launch {
+            val next = !published
+            val result = repository.setPublished(courseId, next)
+            toast(
+                when {
+                    result.isFailure -> result.exceptionOrNull()?.message ?: "Không cập nhật được"
+                    next -> "Đã xuất bản. Học viên thấy các bài đã có câu."
+                    else -> "Đã ẩn khóa khỏi học viên"
+                }
+            )
+        }
     }
 
     private fun createTopic(title: String) {
@@ -317,6 +362,7 @@ class AdminCourseTopicActivity : AppCompatActivity() {
     override fun onDestroy() {
         topicListener?.remove()
         lessonListener?.remove()
+        publishListener?.remove()
         super.onDestroy()
     }
 
