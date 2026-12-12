@@ -4,8 +4,8 @@
     {
       "part": 1,
       "groupId": "p1_g1",
-      "imageUrl": "sample-data/de1/pic_part1_1.png",
-      "audioUrl": "sample-data/de1/voice_part1_1.mp3",
+      "imageUrl": "assets/exams/de1/pic_part1_1.png",
+      "audioUrl": "assets/exams/de1/voice_part1_1.mp3",
       "questions": [
         {
           "content": "",
@@ -23,8 +23,8 @@
     {
       "part": 1,
       "groupId": "p1_g2",
-      "imageUrl": "sample-data/de1/pic_part1_2.png",
-      "audioUrl": "sample-data/de1/voice_part1_2.mp3",
+      "imageUrl": "assets/exams/de1/pic_part1_2.png",
+      "audioUrl": "assets/exams/de1/voice_part1_2.mp3",
       "questions": [
         {
           "content": "",
@@ -42,7 +42,7 @@
     {
       "part": 2,
       "groupId": "p2_g1",
-      "audioUrl": "sample-data/de1/voice_part2_1.mp3",
+      "audioUrl": "assets/exams/de1/voice_part2_1.mp3",
       "questions": [
         {
           "content": "",
@@ -59,7 +59,7 @@
     {
       "part": 2,
       "groupId": "p2_g2",
-      "audioUrl": "sample-data/de1/voice_part2_2.mp3",
+      "audioUrl": "assets/exams/de1/voice_part2_2.mp3",
       "questions": [
         {
           "content": "",
@@ -76,7 +76,7 @@
     {
       "part": 3,
       "groupId": "p3_g1",
-      "audioUrl": "sample-data/de1/voice_part3_1.mp3",
+      "audioUrl": "assets/exams/de1/voice_part3_1.mp3",
       "questions": [
         {
           "content": "Why is the man in a hurry?",
@@ -116,7 +116,7 @@
     {
       "part": 3,
       "groupId": "p3_g2",
-      "audioUrl": "sample-data/de1/voice_part3_2.mp3",
+      "audioUrl": "assets/exams/de1/voice_part3_2.mp3",
       "questions": [
         {
           "content": "What problem does the woman mention?",
@@ -156,7 +156,7 @@
     {
       "part": 4,
       "groupId": "p4_g1",
-      "audioUrl": "sample-data/de1/voice_part4_1.mp3",
+      "audioUrl": "assets/exams/de1/voice_part4_1.mp3",
       "questions": [
         {
           "content": "Who is most likely the speaker?",

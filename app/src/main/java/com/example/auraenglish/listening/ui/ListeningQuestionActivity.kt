@@ -18,6 +18,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.media.ExamMediaHelper
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityListeningQuestionBinding
 import com.example.auraenglish.listening.data.ListeningExam
@@ -236,34 +237,29 @@ class ListeningQuestionActivity : AppCompatActivity() {
     private fun preparePlayer(q: ListeningQuestion) {
         handler.removeCallbacks(tick)
         releasePlayer()
-        try {
-            when {
-                q.audioUrl.startsWith("http://") || q.audioUrl.startsWith("https://") -> {
-                    player = MediaPlayer().apply {
-                        setDataSource(q.audioUrl)
-                        setOnPreparedListener { p -> onPlayerReady(p) }
-                        setOnErrorListener { _, _, _ ->
-                            Toast.makeText(
-                                this@ListeningQuestionActivity,
-                                "Không phát được audio URL",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            true
-                        }
-                        prepareAsync()
+        when {
+            q.audioUrl.isNotBlank() -> {
+                player = ExamMediaHelper.preparePlayer(
+                    context = this,
+                    raw = q.audioUrl,
+                    onReady = { p -> onPlayerReady(p) },
+                    onError = {
+                        Toast.makeText(this, "Không phát được audio", Toast.LENGTH_SHORT).show()
                     }
-                }
-                q.audioRes != 0 -> {
+                )
+            }
+            q.audioRes != 0 -> {
+                try {
                     player = MediaPlayer.create(this, q.audioRes)?.also { onPlayerReady(it) }
-                }
-                else -> {
-                    binding.seekBar.progress = 0
-                    binding.tvTime.text = getString(R.string.listen_time_fmt, "0:00", "0:00")
-                    Toast.makeText(this, "Câu này chưa có audio URL", Toast.LENGTH_SHORT).show()
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Không phát được audio", Toast.LENGTH_SHORT).show()
                 }
             }
-        } catch (_: Exception) {
-            Toast.makeText(this, "Không phát được audio", Toast.LENGTH_SHORT).show()
+            else -> {
+                binding.seekBar.progress = 0
+                binding.tvTime.text = getString(R.string.listen_time_fmt, "0:00", "0:00")
+                Toast.makeText(this, "Câu này chưa có audio", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

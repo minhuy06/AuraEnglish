@@ -1,9 +1,11 @@
 package com.example.auraenglish.practice.ui
 
 import android.content.Intent
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -13,6 +15,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.media.ExamMediaHelper
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityPracticePart5Binding
 import com.example.auraenglish.databinding.ItemPracticeOptionBinding
@@ -23,7 +26,9 @@ import com.example.auraenglish.practice.data.PracticeQuestion
 import com.example.auraenglish.practice.data.PracticeSession
 import com.example.auraenglish.practice.helper.PracticeConfirmHelper
 import com.example.auraenglish.practice.helper.PracticeWordHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Màn làm bài theo Part — dữ liệu từ PracticeSession (kho đề)
 class PracticePart5Activity : AppCompatActivity() {
@@ -31,6 +36,8 @@ class PracticePart5Activity : AppCompatActivity() {
     private lateinit var binding: ActivityPracticePart5Binding
     private var exam: PracticeExam? = null
     private var currentNumber = 1
+    private var player: MediaPlayer? = null
+    private var audioReady = false
     private val repository = PracticeFirestoreRepository()
     private val optionBindings: List<ItemPracticeOptionBinding> by lazy {
         listOf(binding.optionA, binding.optionB, binding.optionC, binding.optionD)
@@ -91,8 +98,14 @@ class PracticePart5Activity : AppCompatActivity() {
         binding.btnBookmark.setOnClickListener { toggleBookmark() }
         binding.btnPrev.setOnClickListener { moveQuestion(-1) }
         binding.btnNext.setOnClickListener { moveQuestion(1) }
+        binding.btnPlayAudio.setOnClickListener { toggleAudio() }
 
         showQuestion(currentNumber)
+    }
+
+    override fun onDestroy() {
+        releasePlayer()
+        super.onDestroy()
     }
 
     private fun moveQuestion(delta: Int) {
@@ -150,6 +163,7 @@ class PracticePart5Activity : AppCompatActivity() {
         binding.tvTag.text = question.tag
         refreshQuestionText()
         binding.btnBookmark.alpha = if (question.flagged) 1f else 0.4f
+        bindQuestionMedia(question)
 
         optionBindings.forEachIndexed { index, item ->
             val text = question.options.getOrNull(index)
@@ -171,8 +185,94 @@ class PracticePart5Activity : AppCompatActivity() {
     }
 
     private fun refreshQuestionText() {
-        val stem = PracticeSession.questionByNumber(currentNumber)?.stem.orEmpty()
-        PracticeWordHelper.highlightSavedWords(binding.tvQuestion, stem)
+        val question = PracticeSession.questionByNumber(currentNumber) ?: return
+        val stem = question.stem
+        binding.tvQuestion.isVisible = stem.isNotBlank() && stem != "[Part ${question.part}]"
+        if (binding.tvQuestion.isVisible) {
+            PracticeWordHelper.highlightSavedWords(binding.tvQuestion, stem)
+        }
+    }
+
+    private fun bindQuestionMedia(question: PracticeQuestion) {
+        releasePlayer()
+        audioReady = false
+        binding.btnPlayAudio.setImageResource(R.drawable.ic_listen_play)
+
+        val hasImage = question.imageUrl.isNotBlank()
+        binding.ivQuestionImage.isVisible = hasImage
+        if (hasImage) {
+            binding.ivQuestionImage.setImageDrawable(null)
+            lifecycleScope.launch {
+                val bitmap = withContext(Dispatchers.IO) {
+                    ExamMediaHelper.loadBitmap(this@PracticePart5Activity, question.imageUrl)
+                }
+                if (currentNumber != question.number) return@launch
+                if (bitmap != null) {
+                    binding.ivQuestionImage.setImageBitmap(bitmap)
+                    binding.ivQuestionImage.isVisible = true
+                } else {
+                    binding.ivQuestionImage.isVisible = false
+                    Toast.makeText(this@PracticePart5Activity, "Không tải được ảnh câu hỏi", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        val hasAudio = question.audioUrl.isNotBlank()
+        binding.audioBar.isVisible = hasAudio
+        if (!hasAudio) return
+
+        binding.tvAudioHint.text = "Đang tải audio…"
+        player = ExamMediaHelper.preparePlayer(
+            context = this,
+            raw = question.audioUrl,
+            onReady = { p ->
+                if (currentNumber != question.number) {
+                    p.release()
+                    return@preparePlayer
+                }
+                audioReady = true
+                binding.tvAudioHint.text = "Chạm để nghe audio"
+                p.setOnCompletionListener {
+                    binding.btnPlayAudio.setImageResource(R.drawable.ic_listen_play)
+                }
+            },
+            onError = {
+                if (currentNumber != question.number) return@preparePlayer
+                audioReady = false
+                binding.tvAudioHint.text = "Không phát được audio"
+                Toast.makeText(this, "Không phát được audio câu hỏi", Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    private fun toggleAudio() {
+        val p = player
+        if (p == null || !audioReady) {
+            Toast.makeText(this, "Audio chưa sẵn sàng", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            if (p.isPlaying) {
+                p.pause()
+                binding.btnPlayAudio.setImageResource(R.drawable.ic_listen_play)
+            } else {
+                p.start()
+                binding.btnPlayAudio.setImageResource(R.drawable.ic_listen_pause)
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Không phát được audio", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun releasePlayer() {
+        player?.run {
+            runCatching {
+                if (isPlaying) stop()
+                release()
+            }
+        }
+        player = null
+        audioReady = false
     }
 
     private fun refreshFlagBanner() {
