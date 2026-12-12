@@ -36,7 +36,6 @@ import com.example.auraenglish.practice.data.PracticeSession
 import com.google.firebase.firestore.ListenerRegistration
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
-import com.example.auraenglish.practice.ui.PracticeExamOverviewActivity
 import com.example.auraenglish.vocab.ui.FlashcardStudyActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -184,8 +183,13 @@ class DashboardCategoryActivity : AppCompatActivity() {
     private fun openExam(exam: PracticeExam) {
         PracticeSession.currentExamId = exam.id
         startActivity(
-            Intent(this, PracticeExamOverviewActivity::class.java)
+            Intent(this, com.example.auraenglish.practice.ui.PracticeSubExamListActivity::class.java)
+                .putExtra(PracticeSession.EXTRA_SET_ID, exam.id)
                 .putExtra(PracticeSession.EXTRA_EXAM_ID, exam.id)
+                .putExtra(
+                    com.example.auraenglish.practice.ui.PracticeSubExamListActivity.EXTRA_SET_TITLE,
+                    exam.title
+                )
         )
     }
 

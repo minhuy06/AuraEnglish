@@ -121,6 +121,8 @@ class PracticeResultActivity : AppCompatActivity() {
         submitted = true
         val current = exam ?: return
         val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        val setId = intent.getStringExtra(PracticeSession.EXTRA_SET_ID) ?: PracticeSession.setId
+        val subId = intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID) ?: PracticeSession.subExamId
         lifecycleScope.launch {
             repository.submitAttempt(
                 uid = uid,
@@ -128,6 +130,7 @@ class PracticeResultActivity : AppCompatActivity() {
                 examTitle = current.title,
                 questions = PracticeSession.questions
             )
+            repository.clearDraft(uid, setId, subId)
         }
     }
 

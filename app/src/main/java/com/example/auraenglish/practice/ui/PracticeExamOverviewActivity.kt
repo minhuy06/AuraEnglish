@@ -12,6 +12,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityPracticeExamOverviewBinding
 import com.example.auraenglish.databinding.ItemPracticePartBinding
 import com.example.auraenglish.practice.data.ExamStatus
@@ -23,13 +25,15 @@ import com.example.auraenglish.practice.helper.PracticeConfirmHelper
 import com.example.auraenglish.practice.helper.PracticeSearchHelper
 import kotlinx.coroutines.launch
 
-// Tổng quan đề — tải câu hỏi từ kho đề Firestore
+// Tổng quan một đề con — tải câu hỏi + khôi phục draft
 class PracticeExamOverviewActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPracticeExamOverviewBinding
     private var exam: PracticeExam? = null
     private val repository = PracticeFirestoreRepository()
     private var loading = false
+    private var setId: String = ""
+    private var subExamId: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,9 +47,12 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
             insets
         }
 
-        val examId = intent.getStringExtra(PracticeSession.EXTRA_EXAM_ID)
-            ?: PracticeSession.currentExamId
-        if (examId.isBlank()) {
+        setId = intent.getStringExtra(PracticeSession.EXTRA_SET_ID)
+            ?: intent.getStringExtra(PracticeSession.EXTRA_EXAM_ID)
+            ?: PracticeSession.setId
+        subExamId = intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID)
+            ?: PracticeSession.subExamId
+        if (setId.isBlank()) {
             Toast.makeText(this, "Không có mã đề", Toast.LENGTH_SHORT).show()
             finish()
             return
@@ -56,11 +63,11 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
         })
         binding.btnBack.setOnClickListener { confirmLeave() }
         binding.btnSearch.setOnClickListener { openSearch() }
-        binding.btnContinue.setOnClickListener { openFirstAvailablePart() }
+        binding.btnContinue.setOnClickListener { openFirstQuestion() }
         binding.btnFinishExam.setOnClickListener { confirmSubmit() }
         binding.btnContinue.isEnabled = false
 
-        loadExam(examId)
+        loadExam()
     }
 
     override fun onResume() {
@@ -68,23 +75,37 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
         exam?.let { refreshParts(it) }
     }
 
-    private fun loadExam(examId: String) {
+    private fun loadExam() {
         if (loading) return
         loading = true
         Toast.makeText(this, "Đang tải đề từ kho đề…", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
-            val result = repository.loadExamForPractice(examId)
-            loading = false
-            result.onSuccess { loaded ->
-                exam = loaded
-                bindExam(loaded)
-            }.onFailure { error ->
+            val result = repository.loadSubExamForPractice(setId, subExamId)
+            if (result.isFailure) {
+                loading = false
                 Toast.makeText(
                     this@PracticeExamOverviewActivity,
-                    error.message ?: "Không tải được đề",
+                    result.exceptionOrNull()?.message ?: "Không tải được đề",
                     Toast.LENGTH_LONG
                 ).show()
                 finish()
+                return@launch
+            }
+            val uid = FirebaseProvider.currentUid() ?: SessionManager(this@PracticeExamOverviewActivity).getUid()
+            val draft = repository.loadDraft(uid, setId, subExamId).getOrNull()
+            if (draft != null) {
+                PracticeSession.applyDraftAnswers(draft.first, draft.second)
+            }
+            loading = false
+            val loaded = result.getOrThrow()
+            exam = loaded
+            bindExam(loaded)
+            if (PracticeSession.questions.any { it.isAnswered }) {
+                Toast.makeText(
+                    this@PracticeExamOverviewActivity,
+                    "Đã khôi phục bài làm dở",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -95,12 +116,10 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
         }
         binding.tvHeroTitle.text = title
         binding.tvHeroMeta.text = loaded.meta.ifBlank {
-            repository.formatExamMeta(
-                PracticeSession.questions.size,
-                loaded.durationMinutes
-            )
+            repository.formatExamMeta(PracticeSession.questions.size, loaded.durationMinutes)
         }
-        binding.btnContinue.text = if (loaded.status == ExamStatus.TODO) {
+        val hasProgress = PracticeSession.questions.any { it.isAnswered }
+        binding.btnContinue.text = if (!hasProgress && loaded.status == ExamStatus.TODO) {
             getString(R.string.practice_start)
         } else {
             getString(R.string.practice_continue)
@@ -157,7 +176,14 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
 
     private fun confirmLeave() {
         if (PracticeSession.questions.any { it.isAnswered }) {
-            PracticeConfirmHelper.showExitExam(this) { finish() }
+            PracticeConfirmHelper.showExitExam(this) {
+                lifecycleScope.launch {
+                    val uid = FirebaseProvider.currentUid()
+                        ?: SessionManager(this@PracticeExamOverviewActivity).getUid()
+                    repository.saveDraft(uid)
+                    finish()
+                }
+            }
         } else {
             finish()
         }
@@ -176,6 +202,8 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
         startActivity(
             Intent(this, PracticeResultActivity::class.java)
                 .putExtra(PracticeSession.EXTRA_EXAM_ID, current.id)
+                .putExtra(PracticeSession.EXTRA_SET_ID, setId)
+                .putExtra(PracticeSession.EXTRA_SUB_EXAM_ID, subExamId)
         )
     }
 
@@ -214,23 +242,27 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
         }
     }
 
-    private fun openFirstAvailablePart() {
-        val first = exam?.parts?.firstOrNull { it.total > 0 }?.number
-            ?: PracticeSession.questions.firstOrNull()?.part
-            ?: return
-        openPart(first)
+    private fun openFirstQuestion() {
+        val firstUnanswered = PracticeSession.allQuestionsInOrder().firstOrNull { !it.isAnswered }
+        val first = firstUnanswered ?: PracticeSession.allQuestionsInOrder().firstOrNull() ?: return
+        openQuestion(first.part, first.number)
     }
 
     private fun openPart(partNumber: Int) {
+        val firstQuestion = PracticeSession.questionsForPart(partNumber).firstOrNull()?.number ?: return
+        openQuestion(partNumber, firstQuestion)
+    }
+
+    private fun openQuestion(partNumber: Int, questionNumber: Int) {
         val current = exam ?: return
-        val firstQuestion = PracticeSession.questionsForPart(partNumber).firstOrNull()?.number
-            ?: return
         PracticeSession.activePart = partNumber
         startActivity(
             Intent(this, PracticePart5Activity::class.java)
                 .putExtra(PracticeSession.EXTRA_EXAM_ID, current.id)
+                .putExtra(PracticeSession.EXTRA_SET_ID, setId)
+                .putExtra(PracticeSession.EXTRA_SUB_EXAM_ID, subExamId)
                 .putExtra(PracticeSession.EXTRA_PART_NUMBER, partNumber)
-                .putExtra(PracticeSession.EXTRA_QUESTION_NUMBER, firstQuestion)
+                .putExtra(PracticeSession.EXTRA_QUESTION_NUMBER, questionNumber)
         )
     }
 }

@@ -21,6 +21,7 @@ object FirestoreCollections {
     const val QUESTIONS = "questions"          // sub-collection trong toeic_exams / grammar_exams
     const val LISTENING_EXAMS = "listening_exams"
     const val EXAM_ATTEMPTS = "exam_attempts"
+    const val EXAM_DRAFTS = "exam_drafts"
     const val USER_BOOKMARKS = "user_bookmarks"
     const val ORDERS = "orders"
     const val PURCHASED_EXAMS = "purchased_exams" // sub-collection trong users

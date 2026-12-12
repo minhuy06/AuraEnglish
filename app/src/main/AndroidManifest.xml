@@ -81,6 +81,7 @@
             android:name=".practice.ui.PracticeExamListActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".practice.ui.PracticeSubExamListActivity" android:exported="false" />
         <activity android:name=".practice.ui.PracticeExamOverviewActivity" android:exported="false" />
         <activity android:name=".practice.ui.PracticePart5Activity" android:exported="false" />
         <activity android:name=".practice.ui.PracticeBookmarkedActivity" android:exported="false" />

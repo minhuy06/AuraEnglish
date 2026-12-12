@@ -68,18 +68,43 @@ data class PracticeResultSummary(
 /**
  * Phiên làm bài hiện tại — dữ liệu lấy từ kho đề Firestore, không dùng đề mẫu cứng.
  */
+data class PracticeSubExam(
+    val setId: String,
+    val subExamId: String,
+    val title: String,
+    val questionCount: Int,
+    val durationMinutes: Int,
+    val meta: String,
+    var status: ExamStatus = ExamStatus.TODO,
+    var answeredCount: Int = 0,
+    var score: Int = 0
+)
+
 object PracticeSession {
 
     const val EXTRA_EXAM_ID = "extra_exam_id"
+    const val EXTRA_SET_ID = "extra_set_id"
+    const val EXTRA_SUB_EXAM_ID = "extra_sub_exam_id"
     const val EXTRA_QUESTION_NUMBER = "extra_question_number"
     const val EXTRA_PART_NUMBER = "extra_part_number"
 
     var currentExamId: String = ""
+    var setId: String = ""
+    var subExamId: String = ""
     var exam: PracticeExam? = null
     var questions: MutableList<PracticeQuestion> = mutableListOf()
     var activePart: Int = 5
     var result: PracticeResultSummary = PracticeResultSummary()
     var startedAtMs: Long = 0L
+
+    /** Toàn bộ câu theo thứ tự làm bài (không lọc theo Part). */
+    fun allQuestionsInOrder(): List<PracticeQuestion> = questions.toList()
+
+    fun draftDocId(uid: String): String {
+        val sid = setId.ifBlank { currentExamId }
+        val sub = subExamId.ifBlank { "_" }
+        return "${uid}_${sid}_${sub}"
+    }
 
     private val _savedWords = linkedMapOf<String, SavedWord>()
     val savedWords: List<SavedWord> get() = _savedWords.values.toList().asReversed()
@@ -91,11 +116,20 @@ object PracticeSession {
         questions = mutableListOf()
         result = PracticeResultSummary()
         startedAtMs = 0L
+        setId = ""
+        subExamId = ""
     }
 
-    fun bindExam(practiceExam: PracticeExam, loaded: List<PracticeQuestion>) {
+    fun bindExam(
+        practiceExam: PracticeExam,
+        loaded: List<PracticeQuestion>,
+        examSetId: String = "",
+        examSubId: String = ""
+    ) {
         exam = practiceExam
         currentExamId = practiceExam.id
+        setId = examSetId.ifBlank { practiceExam.id }
+        subExamId = examSubId
         questions = loaded.map { it.copy() }.toMutableList()
         result = PracticeResultSummary()
         if (startedAtMs == 0L) startedAtMs = System.currentTimeMillis()
@@ -104,9 +138,13 @@ object PracticeSession {
     fun questionsForPart(part: Int): List<PracticeQuestion> =
         questions.filter { it.part == part }
 
-    fun activeQuestions(): List<PracticeQuestion> {
-        val byPart = questionsForPart(activePart)
-        return if (byPart.isNotEmpty()) byPart else questions
+    fun activeQuestions(): List<PracticeQuestion> = allQuestionsInOrder()
+
+    fun applyDraftAnswers(answers: Map<Int, Int>, flagged: Set<Int>) {
+        questions.forEach { q ->
+            answers[q.number]?.let { q.userAnswerIndex = it }
+            q.flagged = q.number in flagged
+        }
     }
 
     fun questionByNumber(number: Int): PracticeQuestion? =

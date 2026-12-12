@@ -63,19 +63,24 @@ class PracticePart5Activity : AppCompatActivity() {
             return
         }
 
+        intent.getStringExtra(PracticeSession.EXTRA_SET_ID)?.takeIf { it.isNotBlank() }?.let {
+            PracticeSession.setId = it
+        }
+        intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID)?.let {
+            PracticeSession.subExamId = it
+        }
         PracticeSession.activePart = intent.getIntExtra(
             PracticeSession.EXTRA_PART_NUMBER,
             PracticeSession.activePart
         )
-        val partQuestions = PracticeSession.activeQuestions()
+        val allQuestions = PracticeSession.allQuestionsInOrder()
         currentNumber = intent.getIntExtra(
             PracticeSession.EXTRA_QUESTION_NUMBER,
-            partQuestions.firstOrNull()?.number ?: 1
+            allQuestions.firstOrNull()?.number ?: 1
         )
 
         binding.tvExamTitle.text = exam?.title.orEmpty()
-        binding.tvTimer.text = "Part ${PracticeSession.activePart}"
-        binding.progressBar.max = partQuestions.size.coerceAtLeast(1)
+        binding.progressBar.max = allQuestions.size.coerceAtLeast(1)
         binding.progressBar.progressDrawable = getDrawable(R.drawable.bg_practice_progress_bar)
 
         PracticeWordHelper.enableSelection(
@@ -103,13 +108,18 @@ class PracticePart5Activity : AppCompatActivity() {
         showQuestion(currentNumber)
     }
 
+    override fun onPause() {
+        persistDraft()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         releasePlayer()
         super.onDestroy()
     }
 
     private fun moveQuestion(delta: Int) {
-        val numbers = PracticeSession.activeQuestions().map { it.number }
+        val numbers = PracticeSession.allQuestionsInOrder().map { it.number }
         val index = numbers.indexOf(currentNumber)
         val next = numbers.getOrNull(index + delta)
         if (next == null) {
@@ -120,7 +130,19 @@ class PracticePart5Activity : AppCompatActivity() {
     }
 
     private fun confirmExit() {
-        PracticeConfirmHelper.showExitExam(this) { finish() }
+        PracticeConfirmHelper.showExitExam(this) {
+            persistDraft {
+                finish()
+            }
+        }
+    }
+
+    private fun persistDraft(onDone: (() -> Unit)? = null) {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        lifecycleScope.launch {
+            repository.saveDraft(uid)
+            onDone?.invoke()
+        }
     }
 
     private fun confirmSubmit() {
@@ -132,6 +154,8 @@ class PracticePart5Activity : AppCompatActivity() {
             startActivity(
                 Intent(this, PracticeResultActivity::class.java)
                     .putExtra(PracticeSession.EXTRA_EXAM_ID, exam?.id.orEmpty())
+                    .putExtra(PracticeSession.EXTRA_SET_ID, PracticeSession.setId)
+                    .putExtra(PracticeSession.EXTRA_SUB_EXAM_ID, PracticeSession.subExamId)
             )
         }
     }
@@ -151,14 +175,17 @@ class PracticePart5Activity : AppCompatActivity() {
     private fun showQuestion(number: Int) {
         val question = PracticeSession.questionByNumber(number) ?: return
         currentNumber = number
+        PracticeSession.activePart = question.part
 
-        val list = PracticeSession.activeQuestions()
+        val list = PracticeSession.allQuestionsInOrder()
         val pos = list.indexOfFirst { it.number == number }.coerceAtLeast(0)
+        binding.tvTimer.text = "Part ${question.part}"
         binding.tvQuestionProgress.text = getString(R.string.practice_question_progress, pos + 1, list.size)
         binding.tvAnsweredCount.text = getString(
             R.string.practice_answered_count,
             list.count { it.isAnswered }
         )
+        binding.progressBar.max = list.size.coerceAtLeast(1)
         binding.progressBar.progress = list.count { it.isAnswered }
         binding.tvTag.text = question.tag
         refreshQuestionText()
@@ -283,7 +310,7 @@ class PracticePart5Activity : AppCompatActivity() {
 
     private fun renderQuestionNav() {
         binding.questionNav.removeAllViews()
-        PracticeSession.activeQuestions().forEach { q ->
+        PracticeSession.allQuestionsInOrder().forEach { q ->
             val item = ItemPracticeQuestionNavBinding.inflate(
                 LayoutInflater.from(this), binding.questionNav, false
             )
@@ -332,6 +359,7 @@ class PracticePart5Activity : AppCompatActivity() {
         item.tvOptionLabel.isVisible = false
         item.root.setOnClickListener {
             PracticeSession.setAnswer(question.number, index)
+            persistDraft()
             showQuestion(currentNumber)
         }
     }

@@ -1,9 +1,11 @@
 package com.example.auraenglish.practice.data
 
 import com.example.auraenglish.admin.data.ExamSetUiModel
+import com.example.auraenglish.admin.data.SubExamItem
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
@@ -201,32 +203,7 @@ class PracticeFirestoreRepository {
             }
 
             val questions = docs.mapIndexed { idx, doc ->
-                val part = (doc.get("part") as? Number)?.toInt()?.coerceIn(1, 7) ?: 5
-                val options = (doc.get("options") as? List<*>)
-                    ?.mapNotNull { it as? String }
-                    .orEmpty()
-                val passage = doc.getString("passage").orEmpty()
-                val content = doc.getString("content").orEmpty()
-                val stem = when {
-                    passage.isNotBlank() && content.isNotBlank() -> "$passage\n\n$content"
-                    content.isNotBlank() -> content
-                    passage.isNotBlank() -> passage
-                    else -> "[Part $part]"
-                }
-                PracticeQuestion(
-                    number = (doc.get("order") as? Number)?.toInt() ?: (idx + 1),
-                    tag = "Part $part",
-                    stem = stem,
-                    options = options,
-                    correctIndex = (doc.get("correctIndex") as? Number)?.toInt()
-                        ?.coerceIn(0, (options.size - 1).coerceAtLeast(0))
-                        ?: 0,
-                    explanation = doc.getString("explanation").orEmpty(),
-                    translation = doc.getString("translation").orEmpty(),
-                    part = part,
-                    imageUrl = doc.getString("imageUrl").orEmpty(),
-                    audioUrl = doc.getString("audioUrl").orEmpty()
-                )
+                mapQuestionDoc(doc, idx).copy(number = idx + 1)
             }
             Result.success(questions)
         } catch (e: Exception) {
@@ -235,22 +212,208 @@ class PracticeFirestoreRepository {
     }
 
     suspend fun loadExamForPractice(examId: String): Result<PracticeExam> {
-        val meta = loadExamMeta(examId).getOrElse { return Result.failure(it) }
-        val questions = loadQuestions(examId).getOrElse { return Result.failure(it) }
+        return loadSubExamForPractice(setId = examId, subExamId = "")
+    }
+
+    /** Danh sách đề con trong bộ đề; nếu chưa có đề con nhưng có câu ở cấp bộ đề → 1 mục ảo. */
+    suspend fun loadSubExams(setId: String): Result<List<PracticeSubExam>> {
+        return try {
+            val setRef = db.collection(FirestoreCollections.TOEIC_EXAMS).document(setId)
+            val setDoc = setRef.get().await()
+            if (!setDoc.exists()) {
+                return Result.failure(IllegalArgumentException("Không tìm thấy bộ đề."))
+            }
+            val setTitle = setDoc.getString("title").orEmpty().ifBlank { "Bộ đề" }
+            val subs = setRef.collection("exams")
+                .orderBy("createdAt", Query.Direction.ASCENDING)
+                .get()
+                .await()
+                .documents
+                .map { doc ->
+                    val item = SubExamItem.fromMap(doc.id, doc.data.orEmpty())
+                    PracticeSubExam(
+                        setId = setId,
+                        subExamId = item.id,
+                        title = item.title.ifBlank { "Đề thi" },
+                        questionCount = item.questionCount,
+                        durationMinutes = item.durationMinutes,
+                        meta = formatExamMeta(item.questionCount, item.durationMinutes)
+                    )
+                }
+            if (subs.isNotEmpty()) return Result.success(subs)
+
+            val setLevelCount = setRef.collection(FirestoreCollections.QUESTIONS).get().await().size()
+            if (setLevelCount > 0) {
+                val duration = (setDoc.get("durationMinutes") as? Number)?.toInt()
+                    ?: estimateDurationMinutes(setLevelCount)
+                return Result.success(
+                    listOf(
+                        PracticeSubExam(
+                            setId = setId,
+                            subExamId = "",
+                            title = setTitle,
+                            questionCount = setLevelCount,
+                            durationMinutes = duration,
+                            meta = formatExamMeta(setLevelCount, duration)
+                        )
+                    )
+                )
+            }
+            Result.success(emptyList())
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadSubExamForPractice(setId: String, subExamId: String): Result<PracticeExam> {
+        val meta = loadExamMeta(setId).getOrElse { return Result.failure(it) }
+        val questions = if (subExamId.isBlank()) {
+            loadQuestions(setId).getOrElse { return Result.failure(it) }
+        } else {
+            loadSubExamQuestions(setId, subExamId).getOrElse { return Result.failure(it) }
+        }
         if (questions.isEmpty()) {
             return Result.failure(IllegalStateException("Đề chưa có câu hỏi trong kho đề."))
         }
-        val parts = PracticeSession.partsFromQuestions(questions)
+        var duration = meta.durationMinutes
+        var title = meta.title
+        if (subExamId.isNotBlank()) {
+            val subDoc = db.collection(FirestoreCollections.TOEIC_EXAMS)
+                .document(setId)
+                .collection("exams")
+                .document(subExamId)
+                .get()
+                .await()
+            if (subDoc.exists()) {
+                val sub = SubExamItem.fromMap(subDoc.id, subDoc.data.orEmpty())
+                title = sub.title.ifBlank { title }
+                if (sub.durationMinutes > 0) duration = sub.durationMinutes
+            }
+        }
         val qCount = questions.size
-        val duration = meta.durationMinutes.takeIf { it > 0 } ?: estimateDurationMinutes(qCount)
+        if (duration <= 0) duration = estimateDurationMinutes(qCount)
+        val parts = PracticeSession.partsFromQuestions(questions)
         val exam = meta.copy(
+            id = if (subExamId.isBlank()) setId else "$setId:$subExamId",
+            title = title,
             parts = parts,
             answeredCount = questions.count { it.isAnswered },
             durationMinutes = duration,
             meta = formatExamMeta(qCount, duration)
         )
-        PracticeSession.bindExam(exam, questions)
+        PracticeSession.bindExam(exam, questions, examSetId = setId, examSubId = subExamId)
         return Result.success(exam)
+    }
+
+    suspend fun loadSubExamQuestions(setId: String, subExamId: String): Result<List<PracticeQuestion>> {
+        return try {
+            val docs = db.collection(FirestoreCollections.TOEIC_EXAMS)
+                .document(setId)
+                .collection("exams")
+                .document(subExamId)
+                .collection(FirestoreCollections.QUESTIONS)
+                .orderBy("order", Query.Direction.ASCENDING)
+                .get()
+                .await()
+                .documents
+            Result.success(
+                docs.mapIndexed { idx, doc ->
+                    mapQuestionDoc(doc, idx).copy(number = idx + 1)
+                }
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun mapQuestionDoc(doc: DocumentSnapshot, idx: Int): PracticeQuestion {
+        val part = (doc.get("part") as? Number)?.toInt()?.coerceIn(1, 7) ?: 5
+        val options = (doc.get("options") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+        val passage = doc.getString("passage").orEmpty()
+        val content = doc.getString("content").orEmpty()
+        val stem = when {
+            passage.isNotBlank() && content.isNotBlank() -> "$passage\n\n$content"
+            content.isNotBlank() -> content
+            passage.isNotBlank() -> passage
+            else -> "[Part $part]"
+        }
+        return PracticeQuestion(
+            number = (doc.get("order") as? Number)?.toInt() ?: (idx + 1),
+            tag = "Part $part",
+            stem = stem,
+            options = options,
+            correctIndex = (doc.get("correctIndex") as? Number)?.toInt()
+                ?.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+                ?: 0,
+            explanation = doc.getString("explanation").orEmpty(),
+            translation = doc.getString("translation").orEmpty(),
+            part = part,
+            imageUrl = doc.getString("imageUrl").orEmpty(),
+            audioUrl = doc.getString("audioUrl").orEmpty()
+        )
+    }
+
+    suspend fun saveDraft(uid: String?): Result<Unit> {
+        if (uid.isNullOrBlank()) return Result.success(Unit)
+        if (PracticeSession.questions.isEmpty()) return Result.success(Unit)
+        return try {
+            val answers = PracticeSession.questions
+                .mapNotNull { q -> q.userAnswerIndex?.let { q.number.toString() to it } }
+                .toMap()
+            val flagged = PracticeSession.questions.filter { it.flagged }.map { it.number }
+            db.collection(FirestoreCollections.EXAM_DRAFTS)
+                .document(PracticeSession.draftDocId(uid))
+                .set(
+                    mapOf(
+                        "uid" to uid,
+                        "setId" to PracticeSession.setId,
+                        "subExamId" to PracticeSession.subExamId,
+                        "examId" to PracticeSession.currentExamId,
+                        "answers" to answers,
+                        "flagged" to flagged,
+                        "answeredCount" to PracticeSession.questions.count { it.isAnswered },
+                        "updatedAt" to Timestamp.now()
+                    ),
+                    SetOptions.merge()
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadDraft(uid: String?, setId: String, subExamId: String): Result<Pair<Map<Int, Int>, Set<Int>>> {
+        if (uid.isNullOrBlank()) return Result.success(emptyMap<Int, Int>() to emptySet())
+        return try {
+            val docId = "${uid}_${setId}_${subExamId.ifBlank { "_" }}"
+            val doc = db.collection(FirestoreCollections.EXAM_DRAFTS).document(docId).get().await()
+            if (!doc.exists()) return Result.success(emptyMap<Int, Int>() to emptySet())
+            val answersRaw = doc.get("answers") as? Map<*, *> ?: emptyMap<Any, Any>()
+            val answers = answersRaw.mapNotNull { (k, v) ->
+                val num = k.toString().toIntOrNull() ?: return@mapNotNull null
+                val idx = (v as? Number)?.toInt() ?: return@mapNotNull null
+                num to idx
+            }.toMap()
+            val flagged = (doc.get("flagged") as? List<*>)
+                ?.mapNotNull { (it as? Number)?.toInt() }
+                ?.toSet()
+                .orEmpty()
+            Result.success(answers to flagged)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun clearDraft(uid: String?, setId: String, subExamId: String): Result<Unit> {
+        if (uid.isNullOrBlank()) return Result.success(Unit)
+        return try {
+            val docId = "${uid}_${setId}_${subExamId.ifBlank { "_" }}"
+            db.collection(FirestoreCollections.EXAM_DRAFTS).document(docId).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     fun formatExamMeta(questionCount: Int, durationMinutes: Int): String {
