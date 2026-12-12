@@ -161,6 +161,10 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".admin.ui.AdminCourseTopicActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".room.ui.RoomHubActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

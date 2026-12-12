@@ -40,10 +40,15 @@ class AdminCourseAdapter(
             val ctx = root.context
             tvCourseSkillTag.text = item.skillTag
             tvCourseName.text = item.title
-            tvCourseStats.text = if (item.isPublished) {
+            tvCourseStats.text = if (item.isPublished || item.skill == AdminCourseSkill.LISTEN) {
                 item.metaStats
             } else {
                 ctx.getString(R.string.admin_course_unpublished_meta)
+            }
+
+            if (item.skill == AdminCourseSkill.LISTEN) {
+                applyListenActions(item)
+                return@with
             }
 
             if (item.isPublished) {
@@ -75,6 +80,28 @@ class AdminCourseAdapter(
                 btnCourseDangerAction.setText(R.string.admin_course_action_delete)
             }
 
+            btnCoursePrimaryAction.setOnClickDebounced { onPrimaryAction(item) }
+            btnCourseEdit.setOnClickDebounced { onEditClick(item) }
+            btnCourseDangerAction.setOnClickDebounced { onDangerAction(item) }
+        }
+
+        private fun ItemAdminCourseBinding.applyListenActions(item: AdminCourseUiModel) {
+            val ctx = root.context
+            if (item.isPublished) {
+                tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_published)
+                tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_free_badge)
+                tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_success))
+                btnCourseDangerAction.setText(R.string.admin_course_action_hide)
+            } else {
+                tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_draft)
+                tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_price_badge)
+                tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_price_text))
+                btnCourseDangerAction.setText(R.string.admin_course_action_delete)
+            }
+            btnCoursePrimaryAction.setText(R.string.admin_course_action_manage_listen)
+            btnCoursePrimaryAction.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary_soft))
+            btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_primary))
             btnCoursePrimaryAction.setOnClickDebounced { onPrimaryAction(item) }
             btnCourseEdit.setOnClickDebounced { onEditClick(item) }
             btnCourseDangerAction.setOnClickDebounced { onDangerAction(item) }

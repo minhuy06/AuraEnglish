@@ -111,19 +111,29 @@ class AdminCourseManageActivity : AppCompatActivity() {
         chipCourseGrammar.setOnClickListener { viewModel.setFilter(AdminCourseSkill.GRAMMAR) }
         chipCourseListen.setOnClickListener { viewModel.setFilter(AdminCourseSkill.LISTEN) }
 
-        btnManageListening.setOnClickDebounced {
-            startActivity(Intent(this@AdminCourseManageActivity, AdminListeningActivity::class.java))
-        }
-
         btnAddNewCourse.setOnClickDebounced {
             AdminCourseDialogHelper.showCourseDialog(this@AdminCourseManageActivity) { title, skill, cefr, meta ->
                 viewModel.addCourse(title, skill, cefr, meta)
-                showToast(getString(R.string.admin_toast_course_created, title))
+            }
+        }
+
+        viewModel.toast.observe(this@AdminCourseManageActivity) { message ->
+            if (!message.isNullOrBlank()) {
+                showToast(message)
+                viewModel.clearToast()
             }
         }
     }
 
     private fun handlePrimaryAction(course: AdminCourseUiModel) {
+        if (course.skill == AdminCourseSkill.LISTEN) {
+            startActivity(
+                Intent(this, AdminCourseTopicActivity::class.java)
+                    .putExtra(AdminCourseTopicActivity.EXTRA_COURSE_ID, course.id)
+                    .putExtra(AdminCourseTopicActivity.EXTRA_COURSE_TITLE, course.title)
+            )
+            return
+        }
         if (!course.isPublished) {
             viewModel.setPublished(course.id, true)
             showToast(getString(R.string.admin_toast_course_published, course.title))
