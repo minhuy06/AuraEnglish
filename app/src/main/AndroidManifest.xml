@@ -149,6 +149,14 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".admin.ui.AdminListeningActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".admin.ui.AdminListeningDetailActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".admin.ui.AdminCourseManageActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

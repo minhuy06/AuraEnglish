@@ -133,6 +133,9 @@ class AdminExamShopActivity : AppCompatActivity() {
                 viewModel.createExamSet(title, isPaid, price, count, desc)
             }
         }
+        binding.chipListening.setOnClickListener {
+            startActivity(android.content.Intent(this, AdminListeningActivity::class.java))
+        }
     }
 
     private fun observeViewModel() {

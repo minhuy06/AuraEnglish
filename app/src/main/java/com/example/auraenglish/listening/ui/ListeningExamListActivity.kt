@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -68,9 +69,7 @@ class ListeningExamListActivity : AppCompatActivity() {
             onUpdate = { exams ->
                 exams.forEach { ListeningSession.refreshProgress(it) }
                 adapter.submitList(exams.toList())
-                if (exams.isEmpty()) {
-                    Toast.makeText(this, "Chưa có bài nghe trong kho đề", Toast.LENGTH_SHORT).show()
-                }
+                binding.tvEmpty.isVisible = exams.isEmpty()
             },
             onError = { err ->
                 Toast.makeText(this, err.message ?: "Lỗi tải danh sách bài nghe", Toast.LENGTH_SHORT).show()
