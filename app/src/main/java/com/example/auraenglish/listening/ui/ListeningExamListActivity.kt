@@ -7,14 +7,16 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.databinding.ActivityListeningExamListBinding
 import com.example.auraenglish.listening.adapter.ListeningExamAdapter
 import com.example.auraenglish.listening.data.ListeningFirestoreRepository
-import com.example.auraenglish.listening.data.ListeningSampleData
+import com.example.auraenglish.listening.data.ListeningSession
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.launch
 
 // Danh sách đề luyện nghe — đọc realtime từ Firestore `listening_exams`
 class ListeningExamListActivity : AppCompatActivity() {
@@ -37,10 +39,21 @@ class ListeningExamListActivity : AppCompatActivity() {
         }
 
         adapter = ListeningExamAdapter { exam ->
-            startActivity(
-                Intent(this, ListeningQuestionActivity::class.java)
-                    .putExtra(ListeningSampleData.EXTRA_EXAM_ID, exam.id)
-            )
+            lifecycleScope.launch {
+                val result = repository.loadExam(exam.id)
+                result.onSuccess {
+                    startActivity(
+                        Intent(this@ListeningExamListActivity, ListeningQuestionActivity::class.java)
+                            .putExtra(ListeningSession.EXTRA_EXAM_ID, exam.id)
+                    )
+                }.onFailure { err ->
+                    Toast.makeText(
+                        this@ListeningExamListActivity,
+                        err.message ?: "Không mở được bài nghe",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         }
         binding.examList.layoutManager = LinearLayoutManager(this)
         binding.examList.adapter = adapter
@@ -53,13 +66,15 @@ class ListeningExamListActivity : AppCompatActivity() {
     private fun observeExams() {
         listener = repository.observeListeningExams(
             onUpdate = { exams ->
-                exams.forEach { ListeningSampleData.refreshProgress(it) }
+                exams.forEach { ListeningSession.refreshProgress(it) }
                 adapter.submitList(exams.toList())
+                if (exams.isEmpty()) {
+                    Toast.makeText(this, "Chưa có bài nghe trong kho đề", Toast.LENGTH_SHORT).show()
+                }
             },
             onError = { err ->
                 Toast.makeText(this, err.message ?: "Lỗi tải danh sách bài nghe", Toast.LENGTH_SHORT).show()
-                ListeningSampleData.exams.forEach { ListeningSampleData.refreshProgress(it) }
-                adapter.submitList(ListeningSampleData.exams.toList())
+                adapter.submitList(emptyList())
             }
         )
     }

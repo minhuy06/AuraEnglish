@@ -1,6 +1,5 @@
 package com.example.auraenglish.listening.data
 
-import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
 import com.google.firebase.Timestamp
@@ -25,39 +24,60 @@ class ListeningFirestoreRepository {
                     return@addSnapshotListener
                 }
                 val docs = snap?.documents.orEmpty()
-                if (docs.isEmpty()) {
-                    onUpdate(ListeningSampleData.exams)
-                    return@addSnapshotListener
-                }
                 val exams = docs.mapIndexed { idx, doc ->
-                    val rawQuestions = (doc.get("questions") as? List<*>)
-                        ?.mapNotNull { it as? Map<*, *> }
-                        .orEmpty()
-                    val questions = rawQuestions.mapIndexed { qIdx, qMap ->
-                        val text = (qMap["answerText"] as? String
-                            ?: qMap["answer"] as? String
-                            ?: "").trim()
-                        val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
-                        ListeningQuestion(
-                            number = (qMap["number"] as? Number)?.toInt() ?: (qIdx + 1),
-                            audioRes = R.raw.listen_sample,
-                            answerWords = words,
-                            answerText = text
-                        )
-                    }
-                    ListeningExam(
-                        id = doc.id,
-                        index = (idx + 1).toString().padStart(2, '0'),
-                        title = doc.getString("title") ?: "Bài nghe ${idx + 1}",
-                        meta = doc.getString("meta") ?: "${questions.size} câu • Chép chính tả",
-                        questions = questions
-                    )
+                    mapExam(doc.id, doc.data.orEmpty(), idx)
                 }
                 onUpdate(exams)
             }
     }
 
-    // So khớp văn bản & chấm điểm chép chính tả (bỏ qua hoa/thường, dấu câu và khoảng trắng thừa)
+    suspend fun loadExam(examId: String): Result<ListeningExam> {
+        return try {
+            val doc = db.collection(FirestoreCollections.LISTENING_EXAMS).document(examId).get().await()
+            if (!doc.exists()) {
+                return Result.failure(IllegalArgumentException("Không tìm thấy bài nghe."))
+            }
+            val exam = mapExam(doc.id, doc.data.orEmpty(), 0)
+            if (exam.questions.isEmpty()) {
+                return Result.failure(IllegalStateException("Bài nghe chưa có câu hỏi."))
+            }
+            ListeningSession.bind(exam)
+            Result.success(exam)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun mapExam(id: String, data: Map<String, Any?>, idx: Int): ListeningExam {
+        val rawQuestions = (data["questions"] as? List<*>)
+            ?.mapNotNull { it as? Map<*, *> }
+            .orEmpty()
+        val questions = rawQuestions.mapIndexed { qIdx, qMap ->
+            val text = (qMap["answerText"] as? String
+                ?: qMap["answer"] as? String
+                ?: "").trim()
+            val words = if (text.isNotEmpty()) {
+                ListeningSession.tokenize(text)
+            } else {
+                (qMap["answerWords"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            }
+            ListeningQuestion(
+                number = (qMap["number"] as? Number)?.toInt() ?: (qIdx + 1),
+                audioUrl = (qMap["audioUrl"] as? String)?.trim().orEmpty(),
+                audioRes = 0,
+                answerWords = words,
+                answerText = text.ifBlank { words.joinToString(" ") }
+            )
+        }
+        return ListeningExam(
+            id = id,
+            index = (idx + 1).toString().padStart(2, '0'),
+            title = data["title"] as? String ?: "Bài nghe ${idx + 1}",
+            meta = data["meta"] as? String ?: "${questions.size} câu • Chép chính tả",
+            questions = questions
+        )
+    }
+
     fun isDictationMatch(userInput: String, expectedAnswer: String): Boolean {
         val normUser = normalizeText(userInput)
         val normExpected = normalizeText(expectedAnswer)
