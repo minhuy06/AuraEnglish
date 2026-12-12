@@ -10,6 +10,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityPracticeSubExamListBinding
 import com.example.auraenglish.practice.adapter.PracticeSubExamAdapter
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
@@ -68,7 +70,8 @@ class PracticeSubExamListActivity : AppCompatActivity() {
 
     private fun loadSubs() {
         lifecycleScope.launch {
-            val result = repository.loadSubExams(setId)
+            val uid = FirebaseProvider.currentUid() ?: SessionManager(this@PracticeSubExamListActivity).getUid()
+            val result = repository.loadSubExams(setId, uid)
             result.onSuccess { list ->
                 adapter.submitList(list)
                 binding.tvEmpty.isVisible = list.isEmpty()

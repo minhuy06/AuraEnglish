@@ -45,9 +45,7 @@ class PracticeFirestoreRepository {
                     val attempt = attemptsByExam[exam.id]
                     val status = when {
                         attempt == null -> ExamStatus.TODO
-                        attempt.second > 0 -> ExamStatus.DONE
-                        attempt.first > 0 -> ExamStatus.DOING
-                        else -> ExamStatus.TODO
+                        else -> ExamStatus.DONE
                     }
                     val qTotal = exam.questionCount.coerceAtLeast(0)
                     val duration = exam.durationMinutes.takeIf { it > 0 }
@@ -85,12 +83,16 @@ class PracticeFirestoreRepository {
                 .addSnapshotListener { snap, _ ->
                     attemptsByExam.clear()
                     snap?.documents.orEmpty().forEach { doc ->
-                        val examId = doc.getString("examId") ?: return@forEach
+                        if (doc.getString("type") == "LISTENING") return@forEach
+                        val setId = doc.getString("setId").orEmpty()
+                        val examId = doc.getString("examId").orEmpty()
+                        val key = setId.ifBlank { examId.substringBefore(':') }
+                        if (key.isBlank()) return@forEach
                         val answered = (doc.get("answeredCount") as? Number)?.toInt() ?: 0
                         val score = (doc.get("score") as? Number)?.toInt() ?: 0
-                        val prev = attemptsByExam[examId]
+                        val prev = attemptsByExam[key]
                         if (prev == null || score >= prev.second) {
-                            attemptsByExam[examId] = answered to score
+                            attemptsByExam[key] = answered to score
                         }
                     }
                     publish()
@@ -216,7 +218,7 @@ class PracticeFirestoreRepository {
     }
 
     /** Danh sách đề con trong bộ đề; nếu chưa có đề con nhưng có câu ở cấp bộ đề → 1 mục ảo. */
-    suspend fun loadSubExams(setId: String): Result<List<PracticeSubExam>> {
+    suspend fun loadSubExams(setId: String, uid: String? = null): Result<List<PracticeSubExam>> {
         return try {
             val setRef = db.collection(FirestoreCollections.TOEIC_EXAMS).document(setId)
             val setDoc = setRef.get().await()
@@ -240,21 +242,26 @@ class PracticeFirestoreRepository {
                         meta = formatExamMeta(item.questionCount, item.durationMinutes)
                     )
                 }
-            if (subs.isNotEmpty()) return Result.success(subs)
+            val withStatus = applyAttemptStatus(setId, uid, subs)
+            if (withStatus.isNotEmpty()) return Result.success(withStatus)
 
             val setLevelCount = setRef.collection(FirestoreCollections.QUESTIONS).get().await().size()
             if (setLevelCount > 0) {
                 val duration = (setDoc.get("durationMinutes") as? Number)?.toInt()
                     ?: estimateDurationMinutes(setLevelCount)
                 return Result.success(
-                    listOf(
-                        PracticeSubExam(
-                            setId = setId,
-                            subExamId = "",
-                            title = setTitle,
-                            questionCount = setLevelCount,
-                            durationMinutes = duration,
-                            meta = formatExamMeta(setLevelCount, duration)
+                    applyAttemptStatus(
+                        setId,
+                        uid,
+                        listOf(
+                            PracticeSubExam(
+                                setId = setId,
+                                subExamId = "",
+                                title = setTitle,
+                                questionCount = setLevelCount,
+                                durationMinutes = duration,
+                                meta = formatExamMeta(setLevelCount, duration)
+                            )
                         )
                     )
                 )
@@ -434,10 +441,49 @@ class PracticeFirestoreRepository {
         return (questionCount * 0.6).toInt().coerceAtLeast(1)
     }
 
+    private suspend fun applyAttemptStatus(
+        setId: String,
+        uid: String?,
+        subs: List<PracticeSubExam>
+    ): List<PracticeSubExam> {
+        if (uid.isNullOrBlank() || subs.isEmpty()) return subs
+        val docs = try {
+            db.collection(FirestoreCollections.EXAM_ATTEMPTS)
+                .whereEqualTo("uid", uid)
+                .get()
+                .await()
+                .documents
+        } catch (_: Exception) {
+            return subs
+        }
+        return subs.map { sub ->
+            val matched = docs.filter { doc ->
+                if (doc.getString("type") == "LISTENING") return@filter false
+                val docSet = doc.getString("setId").orEmpty()
+                val docSub = doc.getString("subExamId").orEmpty()
+                val docExam = doc.getString("examId").orEmpty()
+                val sameSet = docSet == setId || docExam == setId || docExam.startsWith("$setId:")
+                if (!sameSet) return@filter false
+                when {
+                    sub.subExamId.isBlank() -> docSub.isBlank() || docExam == setId
+                    else -> docSub == sub.subExamId || docExam == "$setId:${sub.subExamId}"
+                }
+            }
+            if (matched.isEmpty()) return@map sub
+            val best = matched.maxBy { (it.get("score") as? Number)?.toInt() ?: 0 }
+            sub.copy(
+                status = ExamStatus.DONE,
+                answeredCount = (best.get("answeredCount") as? Number)?.toInt() ?: sub.questionCount,
+                score = (best.get("score") as? Number)?.toInt() ?: 0
+            )
+        }
+    }
+
     // Nộp bài, chấm điểm tự động và lưu vào `exam_attempts`
     suspend fun submitAttempt(
         uid: String?,
-        examId: String,
+        setId: String,
+        subExamId: String,
         examTitle: String,
         questions: List<PracticeQuestion>
     ): Result<ExamAttemptResult> {
@@ -445,39 +491,44 @@ class PracticeFirestoreRepository {
         val answered = questions.count { it.isAnswered }
         val correct = questions.count { it.userAnswerIndex == it.correctIndex }
         val toeicScore = ((correct.toDouble() / total) * 990).toInt().coerceIn(0, 990)
-        val attempt = ExamAttemptResult(examId, correct, total, toeicScore)
+        val examKey = if (subExamId.isBlank()) setId else "$setId:$subExamId"
+        val attempt = ExamAttemptResult(examKey, correct, total, toeicScore)
 
-        if (uid.isNullOrBlank()) return Result.success(attempt)
+        if (uid.isNullOrBlank() || setId.isBlank()) return Result.success(attempt)
 
         return try {
             val now = Timestamp.now()
-            val batch = db.batch()
-            val attemptRef = db.collection(FirestoreCollections.EXAM_ATTEMPTS).document()
-            batch.set(
-                attemptRef,
-                mapOf(
-                    "uid" to uid,
-                    "examId" to examId,
-                    "examTitle" to examTitle,
-                    "type" to "TOEIC",
-                    "answeredCount" to answered,
-                    "correctCount" to correct,
-                    "totalCount" to total,
-                    "score" to toeicScore,
-                    "createdAt" to now
+            db.collection(FirestoreCollections.EXAM_ATTEMPTS)
+                .add(
+                    mapOf(
+                        "uid" to uid,
+                        "setId" to setId,
+                        "subExamId" to subExamId,
+                        "examId" to examKey,
+                        "examTitle" to examTitle,
+                        "type" to "TOEIC",
+                        "submitted" to true,
+                        "answeredCount" to answered,
+                        "correctCount" to correct,
+                        "totalCount" to total,
+                        "score" to toeicScore,
+                        "createdAt" to now
+                    )
                 )
-            )
-            batch.update(
-                db.collection(FirestoreCollections.TOEIC_EXAMS).document(examId),
-                mapOf(
-                    ExamSetUiModel.FIELD_ATTEMPT_COUNT to FieldValue.increment(1),
-                    ExamSetUiModel.FIELD_UPDATED_AT to now
-                )
-            )
-            batch.commit().await()
+                .await()
+            runCatching {
+                db.collection(FirestoreCollections.TOEIC_EXAMS).document(setId)
+                    .update(
+                        mapOf(
+                            ExamSetUiModel.FIELD_ATTEMPT_COUNT to FieldValue.increment(1),
+                            ExamSetUiModel.FIELD_UPDATED_AT to now
+                        )
+                    )
+                    .await()
+            }
             Result.success(attempt)
-        } catch (_: Exception) {
-            Result.success(attempt)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

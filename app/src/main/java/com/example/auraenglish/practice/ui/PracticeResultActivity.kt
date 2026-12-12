@@ -124,12 +124,20 @@ class PracticeResultActivity : AppCompatActivity() {
         val setId = intent.getStringExtra(PracticeSession.EXTRA_SET_ID) ?: PracticeSession.setId
         val subId = intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID) ?: PracticeSession.subExamId
         lifecycleScope.launch {
-            repository.submitAttempt(
+            val saved = repository.submitAttempt(
                 uid = uid,
-                examId = current.id,
+                setId = setId.ifBlank { current.id.substringBefore(':') },
+                subExamId = subId,
                 examTitle = current.title,
                 questions = PracticeSession.questions
             )
+            saved.onFailure {
+                Toast.makeText(
+                    this@PracticeResultActivity,
+                    it.message ?: "Không lưu được kết quả",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
             repository.clearDraft(uid, setId, subId)
         }
     }
