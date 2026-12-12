@@ -67,7 +67,7 @@
     <string name="admin_course_action_manage_vocab">Quản lý từ vựng</string>
     <string name="admin_course_action_manage_grammar">Quản lý câu hỏi</string>
     <string name="admin_course_action_manage_listen">Quản lý</string>
-    <string name="admin_course_action_publish">Xuất bản ngay</string>
+    <string name="admin_course_action_publish">Xuất bản</string>
     <string name="admin_course_action_hide">Ẩn</string>
     <string name="admin_course_action_delete">Xóa</string>
     <string name="admin_course_empty">Không tìm thấy khóa học phù hợp</string>

@@ -60,7 +60,8 @@ class AdminCourseManageActivity : AppCompatActivity() {
         courseAdapter = AdminCourseAdapter(
             onPrimaryAction = { course -> handlePrimaryAction(course) },
             onEditClick = { course -> openEditDialog(course) },
-            onDangerAction = { course -> handleDangerAction(course) }
+            onDangerAction = { course -> handleDangerAction(course) },
+            onDeleteClick = { course -> confirmDelete(course) }
         )
 
         rvAdminCourses.apply {
@@ -159,16 +160,20 @@ class AdminCourseManageActivity : AppCompatActivity() {
             viewModel.setPublished(course.id, false)
             showToast(getString(R.string.admin_toast_course_hidden, course.title))
         } else {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.admin_course_action_delete)
-                .setMessage(getString(R.string.popup_delete_message, course.title))
-                .setNegativeButton(R.string.admin_btn_cancel_course, null)
-                .setPositiveButton(R.string.admin_course_action_delete) { dialog, _ ->
-                    dialog.dismiss()
-                    viewModel.deleteCourse(course.id)
-                    showToast(getString(R.string.admin_toast_course_deleted, course.title))
-                }
-                .show()
+            confirmDelete(course)
         }
+    }
+
+    private fun confirmDelete(course: AdminCourseUiModel) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.admin_course_action_delete)
+            .setMessage(getString(R.string.popup_delete_message, course.title))
+            .setNegativeButton(R.string.admin_btn_cancel_course, null)
+            .setPositiveButton(R.string.admin_course_action_delete) { dialog, _ ->
+                dialog.dismiss()
+                viewModel.deleteCourse(course.id)
+                showToast(getString(R.string.admin_toast_course_deleted, course.title))
+            }
+            .show()
     }
 }

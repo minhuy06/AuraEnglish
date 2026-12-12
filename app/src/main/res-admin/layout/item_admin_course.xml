@@ -80,18 +80,22 @@
             style="@style/Widget.AuraEnglish.AdminSoftButton"
             android:layout_width="0dp"
             android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1.4"
-            android:paddingHorizontal="6dp" />
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="4dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCourseEdit"
             style="@style/Widget.AuraEnglish.AdminNeutralButton"
             android:layout_width="0dp"
             android:layout_height="36dp"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="0.9"
-            android:paddingHorizontal="6dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="4dp"
             android:text="@string/admin_action_edit" />
 
         <com.google.android.material.button.MaterialButton
@@ -99,8 +103,23 @@
             style="@style/Widget.AuraEnglish.AdminDangerButton"
             android:layout_width="0dp"
             android:layout_height="36dp"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="4dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCourseDelete"
+            style="@style/Widget.AuraEnglish.AdminDangerButton"
+            android:layout_width="0dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="4dp"
             android:layout_weight="0.7"
-            android:paddingHorizontal="6dp" />
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:paddingHorizontal="4dp"
+            android:text="@string/admin_course_action_delete"
+            android:visibility="gone" />
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
