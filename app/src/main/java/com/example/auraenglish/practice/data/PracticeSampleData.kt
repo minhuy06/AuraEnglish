@@ -24,7 +24,7 @@ data class PracticePart(
     val colorResName: String
 )
 
-// 1 câu Part 5.
+// 1 câu hỏi (Part 1–7).
 data class PracticeQuestion(
     val number: Int,
     val tag: String,
@@ -32,7 +32,10 @@ data class PracticeQuestion(
     val options: List<String>,
     val correctIndex: Int,
     val explanation: String,
-    val translation: String,
+    val translation: String = "",
+    val part: Int = 5,
+    val imageUrl: String = "",
+    val audioUrl: String = "",
     var userAnswerIndex: Int? = null,
     var flagged: Boolean = false
 ) {
@@ -49,21 +52,126 @@ data class SavedWord(
     val addedAt: Long = System.currentTimeMillis()
 )
 
-// Kho dữ liệu mẫu in-memory (chưa có database).
-object PracticeSampleData {
+data class PracticeResultSummary(
+    val score: Int = 0,
+    val correct: Int = 0,
+    val wrong: Int = 0,
+    val skipped: Int = 0,
+    val total: Int = 0,
+    val listening: Int = 0,
+    val reading: Int = 0,
+    val timeText: String = "00:00",
+    val partResults: List<Pair<Int, Int>> = emptyList()
+)
+
+/**
+ * Phiên làm bài hiện tại — dữ liệu lấy từ kho đề Firestore, không dùng đề mẫu cứng.
+ */
+object PracticeSession {
 
     const val EXTRA_EXAM_ID = "extra_exam_id"
     const val EXTRA_QUESTION_NUMBER = "extra_question_number"
     const val EXTRA_PART_NUMBER = "extra_part_number"
 
-    var currentExamId: String = "exam_01"
+    var currentExamId: String = ""
+    var exam: PracticeExam? = null
+    var questions: MutableList<PracticeQuestion> = mutableListOf()
+    var activePart: Int = 5
+    var result: PracticeResultSummary = PracticeResultSummary()
+    var startedAtMs: Long = 0L
 
-    // Sổ từ vựng in-memory
     private val _savedWords = linkedMapOf<String, SavedWord>()
     val savedWords: List<SavedWord> get() = _savedWords.values.toList().asReversed()
 
     private val _topics = linkedSetOf("Từ vựng công sở", "Ngữ pháp TOEIC", "Luyện đề ngữ pháp")
     val topics: List<String> get() = _topics.toList()
+
+    fun clear() {
+        questions = mutableListOf()
+        result = PracticeResultSummary()
+        startedAtMs = 0L
+    }
+
+    fun bindExam(practiceExam: PracticeExam, loaded: List<PracticeQuestion>) {
+        exam = practiceExam
+        currentExamId = practiceExam.id
+        questions = loaded.map { it.copy() }.toMutableList()
+        result = PracticeResultSummary()
+        if (startedAtMs == 0L) startedAtMs = System.currentTimeMillis()
+    }
+
+    fun questionsForPart(part: Int): List<PracticeQuestion> =
+        questions.filter { it.part == part }
+
+    fun activeQuestions(): List<PracticeQuestion> {
+        val byPart = questionsForPart(activePart)
+        return if (byPart.isNotEmpty()) byPart else questions
+    }
+
+    fun questionByNumber(number: Int): PracticeQuestion? =
+        questions.firstOrNull { it.number == number }
+
+    fun setAnswer(number: Int, optionIndex: Int) {
+        questions.find { it.number == number }?.userAnswerIndex = optionIndex
+    }
+
+    fun toggleFlag(number: Int): Boolean {
+        val q = questions.find { it.number == number } ?: return false
+        q.flagged = !q.flagged
+        return q.flagged
+    }
+
+    fun flaggedQuestions(filter: ExamStatus = ExamStatus.ALL): List<PracticeQuestion> {
+        val flagged = questions.filter { it.flagged }
+        return when (filter) {
+            ExamStatus.TODO -> flagged.filter { !it.isAnswered }
+            ExamStatus.DONE -> flagged.filter { it.isAnswered }
+            else -> flagged
+        }
+    }
+
+    fun buildResultSummary(): PracticeResultSummary {
+        val total = questions.size.coerceAtLeast(1)
+        val correct = questions.count { it.userAnswerIndex != null && it.userAnswerIndex == it.correctIndex }
+        val wrong = questions.count { it.userAnswerIndex != null && it.userAnswerIndex != it.correctIndex }
+        val skipped = questions.count { !it.isAnswered }
+        val score = ((correct.toDouble() / total) * 990).toInt().coerceIn(0, 990)
+        val listeningQs = questions.filter { it.part in 1..4 }
+        val readingQs = questions.filter { it.part in 5..7 }
+        val listeningCorrect = listeningQs.count { it.userAnswerIndex == it.correctIndex }
+        val readingCorrect = readingQs.count { it.userAnswerIndex == it.correctIndex }
+        val listeningScore = if (listeningQs.isEmpty()) {
+            0
+        } else {
+            ((listeningCorrect.toDouble() / listeningQs.size) * 495).toInt()
+        }
+        val readingScore = if (readingQs.isEmpty()) {
+            0
+        } else {
+            ((readingCorrect.toDouble() / readingQs.size) * 495).toInt()
+        }
+        val elapsed = if (startedAtMs > 0) System.currentTimeMillis() - startedAtMs else 0L
+        val minutes = (elapsed / 60000).toInt()
+        val seconds = ((elapsed % 60000) / 1000).toInt()
+        val partResults = (1..7).map { part ->
+            val qs = questionsForPart(part)
+            val done = qs.count { it.isAnswered }
+            done to qs.size.coerceAtLeast(1)
+        }
+        val summary = PracticeResultSummary(
+            score = score,
+            correct = correct,
+            wrong = wrong,
+            skipped = skipped,
+            total = total,
+            listening = listeningScore,
+            reading = readingScore,
+            timeText = "%d:%02d".format(minutes, seconds),
+            partResults = partResults
+        )
+        result = summary
+        return summary
+    }
 
     fun addTopic(raw: String): Boolean {
         val name = raw.trim().replace(Regex("\\s+"), " ")
@@ -80,201 +188,27 @@ object PracticeSampleData {
         topic: String = topics.first(),
         phonetic: String = "",
         wordType: String = ""
-    ): Boolean {
+    ): SavedWord? {
         val word = raw.trim().replace(Regex("\\s+"), " ")
-        if (word.isEmpty()) return false
+        if (word.isEmpty()) return null
         val key = word.lowercase()
-        if (_savedWords.containsKey(key)) return false
+        if (_savedWords.containsKey(key)) return null
         val topicName = topic.ifBlank { topics.first() }
         if (_topics.none { it.equals(topicName, ignoreCase = true) }) {
             _topics.add(topicName)
         }
-        _savedWords[key] = SavedWord(
+        val saved = SavedWord(
             word = word,
             fromQuestion = fromQuestion,
             topic = topicName,
             phonetic = phonetic.trim(),
             wordType = wordType.trim()
         )
-        return true
+        _savedWords[key] = saved
+        return saved
     }
 
-    val exams: List<PracticeExam> = listOf(
-        PracticeExam(
-            id = "exam_01",
-            index = "01",
-            title = "ĐỀ THI THỬ 01",
-            status = ExamStatus.DOING,
-            answeredCount = 45,
-            parts = defaultParts(doneBias = true)
-        ),
-        PracticeExam(
-            id = "exam_03",
-            index = "03",
-            title = "ĐỀ THI THỬ 03",
-            status = ExamStatus.DOING,
-            answeredCount = 45,
-            parts = defaultParts(doneBias = true)
-        ),
-        PracticeExam(
-            id = "exam_04",
-            index = "04",
-            title = "ĐỀ THI THỬ 04",
-            status = ExamStatus.TODO,
-            answeredCount = 0,
-            parts = defaultParts(doneBias = false)
-        ),
-        PracticeExam(
-            id = "exam_05",
-            index = "05",
-            title = "ĐỀ THI THỬ 05",
-            status = ExamStatus.TODO,
-            answeredCount = 0,
-            parts = defaultParts(doneBias = false)
-        ),
-        PracticeExam(
-            id = "exam_06",
-            index = "06",
-            title = "ĐỀ THI THỬ 06",
-            status = ExamStatus.DONE,
-            answeredCount = 200,
-            score = 720,
-            parts = defaultParts(doneBias = true, allDone = true)
-        )
-    )
-
-    // Part 5 sample questions (số câu theo Figma quanh 9–15)
-    val part5Questions: MutableList<PracticeQuestion> = mutableListOf(
-        PracticeQuestion(
-            number = 9,
-            tag = "Ngữ pháp - Từ loại",
-            stem = "The manager asked everyone to submit the report ______ Friday.",
-            options = listOf("by", "on", "at", "in"),
-            correctIndex = 0,
-            explanation = "\"By Friday\" dùng để chỉ hạn chót.",
-            translation = "Quản lý yêu cầu mọi người nộp báo cáo trước thứ Sáu.",
-            userAnswerIndex = 0,
-            flagged = false
-        ),
-        PracticeQuestion(
-            number = 10,
-            tag = "Từ vựng - Động từ",
-            stem = "Our company plans to ______ its services to overseas markets.",
-            options = listOf("expand", "expanding", "expanded", "expansion"),
-            correctIndex = 0,
-            explanation = "Sau \"to\" là động từ nguyên mẫu: expand.",
-            translation = "Công ty chúng tôi dự định mở rộng dịch vụ ra thị trường nước ngoài.",
-            userAnswerIndex = 0,
-            flagged = false
-        ),
-        PracticeQuestion(
-            number = 11,
-            tag = "Ngữ pháp - Từ loại",
-            stem = "The new policy has been ______ by all department managers.",
-            options = listOf("approved", "approving", "approve", "approval"),
-            correctIndex = 0,
-            explanation = "Bị động hiện tại hoàn thành: has been + V3 → approved.",
-            translation = "Chính sách mới đã được tất cả trưởng phòng phê duyệt.",
-            userAnswerIndex = 2,
-            flagged = true
-        ),
-        PracticeQuestion(
-            number = 12,
-            tag = "Ngữ pháp - Động từ",
-            stem = "The marketing team will ______ the new product to our clients next Monday.",
-            options = listOf("present", "presents", "presenting", "presented"),
-            correctIndex = 0,
-            explanation = "Sau will dùng V nguyên mẫu: present.",
-            translation = "Đội marketing sẽ trình bày sản phẩm mới cho khách hàng vào thứ Hai tới.",
-            userAnswerIndex = 0,
-            flagged = true
-        ),
-        PracticeQuestion(
-            number = 13,
-            tag = "Từ vựng - Danh từ",
-            stem = "Please check the ______ before signing the contract.",
-            options = listOf("details", "detailing", "detailed", "detailer"),
-            correctIndex = 0,
-            explanation = "Cần danh từ số nhiều: details.",
-            translation = "Vui lòng kiểm tra các chi tiết trước khi ký hợp đồng.",
-            userAnswerIndex = null,
-            flagged = false
-        ),
-        PracticeQuestion(
-            number = 14,
-            tag = "Từ vựng - giới từ",
-            stem = "Please submit your expense report ______ Friday afternoon.",
-            options = listOf("by", "until", "since", "during"),
-            correctIndex = 0,
-            explanation = "\"By Friday afternoon\" = trước hoặc vào chiều thứ Sáu.",
-            translation = "Vui lòng nộp báo cáo chi phí trước chiều thứ Sáu.",
-            userAnswerIndex = null,
-            flagged = true
-        ),
-        PracticeQuestion(
-            number = 15,
-            tag = "Ngữ pháp - Thì",
-            stem = "She ______ in this company for five years.",
-            options = listOf("has worked", "works", "working", "worked"),
-            correctIndex = 0,
-            explanation = "Hiện tại hoàn thành với for + khoảng thời gian: has worked.",
-            translation = "Cô ấy đã làm việc ở công ty này được năm năm.",
-            userAnswerIndex = null,
-            flagged = false
-        )
-    )
-
-    data class ResultSummary(
-        val score: Int = 685,
-        val correct: Int = 148,
-        val wrong: Int = 42,
-        val skipped: Int = 10,
-        val total: Int = 200,
-        val listening: Int = 340,
-        val reading: Int = 345,
-        val timeText: String = "108:32",
-        val partResults: List<Pair<Int, Int>> = listOf(
-            5 to 6, 21 to 25, 28 to 39, 22 to 30, 24 to 30, 11 to 16, 37 to 54
-        )
-    )
-
-    val result = ResultSummary()
-
-    // Tìm đề theo id (fallback đề đầu)
-    fun examById(id: String): PracticeExam =
-        exams.firstOrNull { it.id == id } ?: exams.first()
-
-    fun filteredExams(status: ExamStatus): List<PracticeExam> =
-        if (status == ExamStatus.ALL) exams else exams.filter { it.status == status }
-
-    // Câu đã flag; filter TODO = chưa trả lời, DONE = đã trả lời.
-    fun flaggedQuestions(filter: ExamStatus = ExamStatus.ALL): List<PracticeQuestion> {
-        val flagged = part5Questions.filter { it.flagged }
-        return when (filter) {
-            ExamStatus.TODO -> flagged.filter { !it.isAnswered }
-            ExamStatus.DONE -> flagged.filter { it.isAnswered }
-            else -> flagged
-        }
-    }
-
-    fun questionByNumber(number: Int): PracticeQuestion? =
-        part5Questions.firstOrNull { it.number == number }
-
-    // Lưu đáp án user (0=A … 3=D).
-    fun setAnswer(number: Int, optionIndex: Int) {
-        part5Questions.find { it.number == number }?.userAnswerIndex = optionIndex
-    }
-
-    // Bật/tắt flag; trả về trạng thái sau khi toggle.
-    fun toggleFlag(number: Int): Boolean {
-        val q = part5Questions.find { it.number == number } ?: return false
-        q.flagged = !q.flagged
-        return q.flagged
-    }
-
-    // Tạo 7 Part mẫu; doneBias / allDone điều khiển progress demo.
-    private fun defaultParts(doneBias: Boolean, allDone: Boolean = false): List<PracticePart> {
-        val totals = listOf(6, 25, 39, 30, 30, 15, 54)
+    fun partsFromQuestions(questions: List<PracticeQuestion>): List<PracticePart> {
         val titles = listOf(
             "Part 1: Mô tả hình ảnh",
             "Part 2: Hỏi - đáp",
@@ -288,13 +222,17 @@ object PracticeSampleData {
             "practice_part1", "practice_part2", "practice_part3", "practice_part4",
             "practice_part5", "practice_part6", "practice_part7"
         )
-        val dones = when {
-            allDone -> totals
-            doneBias -> listOf(6, 18, 12, 0, 11, 0, 5)
-            else -> List(7) { 0 }
-        }
-        return totals.indices.map { i ->
-            PracticePart(i + 1, titles[i], dones[i], totals[i], colors[i])
+        return (1..7).map { part ->
+            val qs = questions.filter { it.part == part }
+            val total = qs.size
+            val done = qs.count { it.isAnswered }
+            PracticePart(
+                number = part,
+                title = titles[part - 1],
+                done = done,
+                total = total.coerceAtLeast(if (total == 0) 0 else total),
+                colorResName = colors[part - 1]
+            )
         }
     }
 }

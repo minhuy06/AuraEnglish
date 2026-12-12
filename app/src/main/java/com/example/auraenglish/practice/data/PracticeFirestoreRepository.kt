@@ -112,6 +112,34 @@ class PracticeFirestoreRepository {
         }
     }
 
+    /** Tải metadata bộ đề từ kho `toeic_exams`. */
+    suspend fun loadExamMeta(examId: String): Result<PracticeExam> {
+        return try {
+            val doc = db.collection(FirestoreCollections.TOEIC_EXAMS).document(examId).get().await()
+            if (!doc.exists()) {
+                return Result.failure(IllegalArgumentException("Không tìm thấy đề trong kho đề."))
+            }
+            val model = ExamSetUiModel.fromMap(doc.id, doc.data.orEmpty())
+            val qTotal = model.questionCount.takeIf { it > 0 } ?: 0
+            Result.success(
+                PracticeExam(
+                    id = model.id,
+                    index = model.id.takeLast(2).padStart(2, '0'),
+                    title = model.title,
+                    meta = if (qTotal > 0) {
+                        "$qTotal câu · từ kho đề"
+                    } else {
+                        "Đề từ kho đề"
+                    },
+                    status = ExamStatus.TODO,
+                    parts = emptyList()
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     // Tải câu hỏi từ `toeic_exams/{examId}/questions` hoặc từ đề con đầu tiên `toeic_exams/{examId}/exams/{subId}/questions`
     suspend fun loadQuestions(examId: String): Result<List<PracticeQuestion>> {
         return try {
@@ -140,32 +168,73 @@ class PracticeFirestoreRepository {
                 }
             }
 
+            // Nếu bộ đề có nhiều đề con, gộp toàn bộ câu hỏi theo thứ tự đề con
+            if (docs.isEmpty()) {
+                val subExams = examRef.collection("exams")
+                    .orderBy("createdAt", Query.Direction.ASCENDING)
+                    .get()
+                    .await()
+                    .documents
+                val merged = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
+                for (sub in subExams) {
+                    val subQs = sub.reference.collection(FirestoreCollections.QUESTIONS)
+                        .orderBy("order", Query.Direction.ASCENDING)
+                        .get()
+                        .await()
+                        .documents
+                    merged.addAll(subQs)
+                }
+                docs = merged
+            }
+
             val questions = docs.mapIndexed { idx, doc ->
-                val part = (doc.get("part") as? Number)?.toInt() ?: 5
+                val part = (doc.get("part") as? Number)?.toInt()?.coerceIn(1, 7) ?: 5
                 val options = (doc.get("options") as? List<*>)
                     ?.mapNotNull { it as? String }
                     .orEmpty()
                 val passage = doc.getString("passage").orEmpty()
                 val content = doc.getString("content").orEmpty()
-                val stem = if (passage.isNotBlank() && content.isNotBlank()) {
-                    "$passage\n\n$content"
-                } else {
-                    content.ifBlank { "[Câu nghe Part $part]" }
+                val stem = when {
+                    passage.isNotBlank() && content.isNotBlank() -> "$passage\n\n$content"
+                    content.isNotBlank() -> content
+                    passage.isNotBlank() -> passage
+                    else -> "[Part $part]"
                 }
                 PracticeQuestion(
                     number = (doc.get("order") as? Number)?.toInt() ?: (idx + 1),
                     tag = "Part $part",
                     stem = stem,
                     options = options,
-                    correctIndex = (doc.get("correctIndex") as? Number)?.toInt() ?: 0,
+                    correctIndex = (doc.get("correctIndex") as? Number)?.toInt()
+                        ?.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+                        ?: 0,
                     explanation = doc.getString("explanation").orEmpty(),
-                    translation = doc.getString("translation").orEmpty()
+                    translation = doc.getString("translation").orEmpty(),
+                    part = part,
+                    imageUrl = doc.getString("imageUrl").orEmpty(),
+                    audioUrl = doc.getString("audioUrl").orEmpty()
                 )
             }
             Result.success(questions)
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    suspend fun loadExamForPractice(examId: String): Result<PracticeExam> {
+        val meta = loadExamMeta(examId).getOrElse { return Result.failure(it) }
+        val questions = loadQuestions(examId).getOrElse { return Result.failure(it) }
+        if (questions.isEmpty()) {
+            return Result.failure(IllegalStateException("Đề chưa có câu hỏi trong kho đề."))
+        }
+        val parts = PracticeSession.partsFromQuestions(questions)
+        val exam = meta.copy(
+            parts = parts,
+            answeredCount = questions.count { it.isAnswered },
+            meta = "${questions.size} câu · từ kho đề"
+        )
+        PracticeSession.bindExam(exam, questions)
+        return Result.success(exam)
     }
 
     // Nộp bài, chấm điểm tự động và lưu vào `exam_attempts`
@@ -238,6 +307,7 @@ class PracticeFirestoreRepository {
                         "correctIndex" to question.correctIndex,
                         "explanation" to question.explanation,
                         "translation" to question.translation,
+                        "part" to question.part,
                         "createdAt" to Timestamp.now()
                     ),
                     SetOptions.merge()
@@ -276,6 +346,7 @@ class PracticeFirestoreRepository {
                         correctIndex = (doc.get("correctIndex") as? Number)?.toInt() ?: 0,
                         explanation = doc.getString("explanation").orEmpty(),
                         translation = doc.getString("translation").orEmpty(),
+                        part = (doc.get("part") as? Number)?.toInt() ?: 5,
                         flagged = true
                     )
                 }.sortedBy { it.number }
