@@ -9,7 +9,6 @@ import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.practice.data.ExamStatus
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
 import com.example.auraenglish.practice.data.PracticeQuestion
-import com.example.auraenglish.practice.data.PracticeSampleData
 import com.google.firebase.firestore.ListenerRegistration
 
 // Đếm chip bookmark
@@ -67,11 +66,7 @@ class PracticeBookmarkedViewModel(application: Application) : AndroidViewModel(a
     }
 
     fun refresh() {
-        val source = if (remoteBookmarks.isNotEmpty()) {
-            remoteBookmarks
-        } else {
-            PracticeSampleData.flaggedQuestions(ExamStatus.ALL)
-        }
+        val source = remoteBookmarks
         val todoList = source.filter { !it.isAnswered }
         val doneList = source.filter { it.isAnswered }
 

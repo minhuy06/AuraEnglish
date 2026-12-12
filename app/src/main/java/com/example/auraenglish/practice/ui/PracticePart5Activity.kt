@@ -1,32 +1,40 @@
 package com.example.auraenglish.practice.ui
 
-import com.example.auraenglish.practice.utils.*
-
-import com.example.auraenglish.practice.helper.*
-
-import com.example.auraenglish.practice.data.*
-
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityPracticePart5Binding
 import com.example.auraenglish.databinding.ItemPracticeOptionBinding
 import com.example.auraenglish.databinding.ItemPracticeQuestionNavBinding
+import com.example.auraenglish.practice.data.PracticeExam
+import com.example.auraenglish.practice.data.PracticeFirestoreRepository
+import com.example.auraenglish.practice.data.PracticeQuestion
+import com.example.auraenglish.practice.data.PracticeSession
+import com.example.auraenglish.practice.helper.PracticeConfirmHelper
+import com.example.auraenglish.practice.helper.PracticeWordHelper
+import kotlinx.coroutines.launch
 
-// Màn làm Part 5
+// Màn làm bài theo Part — dữ liệu từ PracticeSession (kho đề)
 class PracticePart5Activity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPracticePart5Binding
-    private lateinit var exam: PracticeExam
-    // Số câu hiện tại
-    private var currentNumber = 12
+    private var exam: PracticeExam? = null
+    private var currentNumber = 1
+    private val repository = PracticeFirestoreRepository()
+    private val optionBindings: List<ItemPracticeOptionBinding> by lazy {
+        listOf(binding.optionA, binding.optionB, binding.optionC, binding.optionD)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,17 +48,29 @@ class PracticePart5Activity : AppCompatActivity() {
             insets
         }
 
-        val examId = intent.getStringExtra(PracticeSampleData.EXTRA_EXAM_ID)
-            ?: PracticeSampleData.currentExamId
-        exam = PracticeSampleData.examById(examId)
-        currentNumber = intent.getIntExtra(PracticeSampleData.EXTRA_QUESTION_NUMBER, 12)
+        val examId = intent.getStringExtra(PracticeSession.EXTRA_EXAM_ID)
+            ?: PracticeSession.currentExamId
+        exam = PracticeSession.exam?.takeIf { it.id == examId }
+        if (exam == null || PracticeSession.questions.isEmpty()) {
+            finish()
+            return
+        }
 
-        binding.tvExamTitle.text = getString(R.string.practice_exam_detail_title, exam.index)
-        binding.tvTimer.text = "12:45"
-        binding.progressBar.max = PracticeSampleData.part5Questions.size
+        PracticeSession.activePart = intent.getIntExtra(
+            PracticeSession.EXTRA_PART_NUMBER,
+            PracticeSession.activePart
+        )
+        val partQuestions = PracticeSession.activeQuestions()
+        currentNumber = intent.getIntExtra(
+            PracticeSession.EXTRA_QUESTION_NUMBER,
+            partQuestions.firstOrNull()?.number ?: 1
+        )
+
+        binding.tvExamTitle.text = exam?.title.orEmpty()
+        binding.tvTimer.text = "Part ${PracticeSession.activePart}"
+        binding.progressBar.max = partQuestions.size.coerceAtLeast(1)
         binding.progressBar.progressDrawable = getDrawable(R.drawable.bg_practice_progress_bar)
 
-        // Bôi đen từ trong đề → popup lưu sổ từ vựng
         PracticeWordHelper.enableSelection(
             activity = this,
             textView = binding.tvQuestion,
@@ -65,24 +85,18 @@ class PracticePart5Activity : AppCompatActivity() {
         binding.btnViewFlagged.setOnClickListener {
             startActivity(
                 Intent(this, PracticeBookmarkedActivity::class.java)
-                    .putExtra(PracticeSampleData.EXTRA_EXAM_ID, exam.id)
+                    .putExtra(PracticeSession.EXTRA_EXAM_ID, examId)
             )
         }
-        binding.btnBookmark.setOnClickListener {
-            val flagged = PracticeSampleData.toggleFlag(currentNumber)
-            binding.btnBookmark.alpha = if (flagged) 1f else 0.4f
-            refreshFlagBanner()
-            renderQuestionNav()
-        }
+        binding.btnBookmark.setOnClickListener { toggleBookmark() }
         binding.btnPrev.setOnClickListener { moveQuestion(-1) }
         binding.btnNext.setOnClickListener { moveQuestion(1) }
 
         showQuestion(currentNumber)
     }
 
-    // Next vượt cuối list → hỏi nộp bài
     private fun moveQuestion(delta: Int) {
-        val numbers = PracticeSampleData.part5Questions.map { it.number }
+        val numbers = PracticeSession.activeQuestions().map { it.number }
         val index = numbers.indexOf(currentNumber)
         val next = numbers.getOrNull(index + delta)
         if (next == null) {
@@ -97,23 +111,35 @@ class PracticePart5Activity : AppCompatActivity() {
     }
 
     private fun confirmSubmit() {
-        val unanswered = PracticeSampleData.part5Questions.count { !it.isAnswered }
+        val unanswered = PracticeSession.questions.count { !it.isAnswered }
         PracticeConfirmHelper.showSubmitExam(
             activity = this,
             unansweredCount = unanswered
         ) {
             startActivity(
                 Intent(this, PracticeResultActivity::class.java)
-                    .putExtra(PracticeSampleData.EXTRA_EXAM_ID, exam.id)
+                    .putExtra(PracticeSession.EXTRA_EXAM_ID, exam?.id.orEmpty())
             )
         }
     }
 
+    private fun toggleBookmark() {
+        val question = PracticeSession.questionByNumber(currentNumber) ?: return
+        val flagged = PracticeSession.toggleFlag(currentNumber)
+        binding.btnBookmark.alpha = if (flagged) 1f else 0.4f
+        refreshFlagBanner()
+        renderQuestionNav()
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        lifecycleScope.launch {
+            repository.setBookmark(uid, exam?.id.orEmpty(), question.copy(flagged = flagged), flagged)
+        }
+    }
+
     private fun showQuestion(number: Int) {
-        val question = PracticeSampleData.questionByNumber(number) ?: return
+        val question = PracticeSession.questionByNumber(number) ?: return
         currentNumber = number
 
-        val list = PracticeSampleData.part5Questions
+        val list = PracticeSession.activeQuestions()
         val pos = list.indexOfFirst { it.number == number }.coerceAtLeast(0)
         binding.tvQuestionProgress.text = getString(R.string.practice_question_progress, pos + 1, list.size)
         binding.tvAnsweredCount.text = getString(
@@ -125,15 +151,19 @@ class PracticePart5Activity : AppCompatActivity() {
         refreshQuestionText()
         binding.btnBookmark.alpha = if (question.flagged) 1f else 0.4f
 
-        bindOption(binding.optionA, 0, "A", question.options[0], question)
-        bindOption(binding.optionB, 1, "B", question.options[1], question)
-        bindOption(binding.optionC, 2, "C", question.options[2], question)
-        bindOption(binding.optionD, 3, "D", question.options[3], question)
+        optionBindings.forEachIndexed { index, item ->
+            val text = question.options.getOrNull(index)
+            if (text == null) {
+                item.root.visibility = View.GONE
+            } else {
+                item.root.visibility = View.VISIBLE
+                bindOption(item, index, ('A' + index).toString(), text, question)
+            }
+        }
 
         refreshFlagBanner()
         renderQuestionNav()
 
-        // Câu cuối: nút Next thành “Nộp bài”
         val isLast = pos == list.lastIndex
         binding.btnNext.text = getString(
             if (isLast) R.string.practice_submit_next else R.string.practice_next_question
@@ -141,19 +171,19 @@ class PracticePart5Activity : AppCompatActivity() {
     }
 
     private fun refreshQuestionText() {
-        val stem = PracticeSampleData.questionByNumber(currentNumber)?.stem.orEmpty()
+        val stem = PracticeSession.questionByNumber(currentNumber)?.stem.orEmpty()
         PracticeWordHelper.highlightSavedWords(binding.tvQuestion, stem)
     }
 
     private fun refreshFlagBanner() {
-        val count = PracticeSampleData.part5Questions.count { it.flagged }
+        val count = PracticeSession.questions.count { it.flagged }
         binding.flagBanner.isVisible = count > 0
         binding.tvFlagBanner.text = getString(R.string.practice_flagged_banner, count)
     }
 
     private fun renderQuestionNav() {
         binding.questionNav.removeAllViews()
-        PracticeSampleData.part5Questions.forEach { q ->
+        PracticeSession.activeQuestions().forEach { q ->
             val item = ItemPracticeQuestionNavBinding.inflate(
                 LayoutInflater.from(this), binding.questionNav, false
             )
@@ -179,7 +209,6 @@ class PracticePart5Activity : AppCompatActivity() {
         }
     }
 
-    // Bind 1 option; click → setAnswer rồi re-render câu hiện tại.
     private fun bindOption(
         item: ItemPracticeOptionBinding,
         index: Int,
@@ -202,7 +231,7 @@ class PracticePart5Activity : AppCompatActivity() {
         item.ivCheck.isVisible = selected
         item.tvOptionLabel.isVisible = false
         item.root.setOnClickListener {
-            PracticeSampleData.setAnswer(question.number, index)
+            PracticeSession.setAnswer(question.number, index)
             showQuestion(currentNumber)
         }
     }

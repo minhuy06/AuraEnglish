@@ -58,12 +58,14 @@ class PracticeBookmarkedActivity : AppCompatActivity() {
 
     private fun setupViews() {
         bookmarkedAdapter = PracticeBookmarkedAdapter { q ->
-            val examId = intent.getStringExtra(PracticeSampleData.EXTRA_EXAM_ID)
-                ?: PracticeSampleData.currentExamId
+            val examId = intent.getStringExtra(PracticeSession.EXTRA_EXAM_ID)
+                ?: PracticeSession.currentExamId
+            PracticeSession.activePart = q.part
             startActivity(
                 Intent(this, PracticePart5Activity::class.java)
-                    .putExtra(PracticeSampleData.EXTRA_EXAM_ID, examId)
-                    .putExtra(PracticeSampleData.EXTRA_QUESTION_NUMBER, q.number)
+                    .putExtra(PracticeSession.EXTRA_EXAM_ID, examId)
+                    .putExtra(PracticeSession.EXTRA_PART_NUMBER, q.part)
+                    .putExtra(PracticeSession.EXTRA_QUESTION_NUMBER, q.number)
             )
         }
         binding.listContainer.apply {

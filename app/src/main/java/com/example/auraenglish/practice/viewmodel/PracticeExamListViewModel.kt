@@ -9,7 +9,6 @@ import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.practice.data.ExamStatus
 import com.example.auraenglish.practice.data.PracticeExam
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
-import com.example.auraenglish.practice.data.PracticeSampleData
 import com.google.firebase.firestore.ListenerRegistration
 
 // VM danh sách đề Luyện tập — đọc realtime từ Firestore (đề miễn phí + đề đã mua)
@@ -68,7 +67,7 @@ class PracticeExamListViewModel(application: Application) : AndroidViewModel(app
     fun refresh() {
         val status = _filter.value ?: ExamStatus.ALL
         val query = _searchQuery.value.orEmpty()
-        val source = if (remoteLoaded) remoteExams else PracticeSampleData.exams
+        val source = remoteExams
         val byStatus = if (status == ExamStatus.ALL) source else source.filter { it.status == status }
         val data = byStatus.filter { exam ->
             if (query.isBlank()) true
