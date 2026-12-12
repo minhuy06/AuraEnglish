@@ -1,5 +1,6 @@
 package com.example.auraenglish.admin.ui
 
+import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.widget.TextView
@@ -109,6 +110,10 @@ class AdminCourseManageActivity : AppCompatActivity() {
         chipCourseVocab.setOnClickListener { viewModel.setFilter(AdminCourseSkill.VOCAB) }
         chipCourseGrammar.setOnClickListener { viewModel.setFilter(AdminCourseSkill.GRAMMAR) }
         chipCourseListen.setOnClickListener { viewModel.setFilter(AdminCourseSkill.LISTEN) }
+
+        btnManageListening.setOnClickDebounced {
+            startActivity(Intent(this@AdminCourseManageActivity, AdminListeningActivity::class.java))
+        }
 
         btnAddNewCourse.setOnClickDebounced {
             AdminCourseDialogHelper.showCourseDialog(this@AdminCourseManageActivity) { title, skill, cefr, meta ->
