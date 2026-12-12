@@ -16,7 +16,28 @@ data class ExamAttemptResult(
     val examId: String,
     val correctCount: Int,
     val totalCount: Int,
-    val score: Int
+    val score: Int,
+    val attemptId: String = ""
+)
+
+/** Bài nộp đã lưu — đủ để xem lại đáp án + giải thích sau khi thoát app. */
+data class ExamAttemptReview(
+    val attemptId: String,
+    val setId: String,
+    val subExamId: String,
+    val examId: String,
+    val examTitle: String,
+    val score: Int,
+    val correctCount: Int,
+    val wrongCount: Int,
+    val skippedCount: Int,
+    val totalCount: Int,
+    val listening: Int,
+    val listeningTotal: Int,
+    val reading: Int,
+    val readingTotal: Int,
+    val timeText: String,
+    val questions: List<PracticeQuestion>
 )
 
 // Repository Firestore cho phân hệ Luyện đề TOEIC (`toeic_exams`, `exam_attempts`, `user_bookmarks`, `custom_topics`)
@@ -479,26 +500,43 @@ class PracticeFirestoreRepository {
         }
     }
 
-    // Nộp bài, chấm điểm tự động và lưu vào `exam_attempts`
+    // Nộp bài, chấm điểm tự động và lưu vào `exam_attempts` (kèm đáp án + giải thích từng câu)
     suspend fun submitAttempt(
         uid: String?,
         setId: String,
         subExamId: String,
         examTitle: String,
-        questions: List<PracticeQuestion>
+        questions: List<PracticeQuestion>,
+        timeText: String = PracticeSession.result.timeText
     ): Result<ExamAttemptResult> {
         val total = questions.size.coerceAtLeast(1)
         val answered = questions.count { it.isAnswered }
-        val correct = questions.count { it.userAnswerIndex == it.correctIndex }
+        val correct = questions.count {
+            it.userAnswerIndex != null && it.userAnswerIndex == it.correctIndex
+        }
+        val wrong = questions.count {
+            it.userAnswerIndex != null && it.userAnswerIndex != it.correctIndex
+        }
+        val skipped = questions.count { !it.isAnswered }
         val toeicScore = ((correct.toDouble() / total) * 990).toInt().coerceIn(0, 990)
+        val listeningQs = questions.filter { it.part in 1..4 }
+        val readingQs = questions.filter { it.part in 5..7 }
+        val listeningCorrect = listeningQs.count {
+            it.userAnswerIndex != null && it.userAnswerIndex == it.correctIndex
+        }
+        val readingCorrect = readingQs.count {
+            it.userAnswerIndex != null && it.userAnswerIndex == it.correctIndex
+        }
         val examKey = if (subExamId.isBlank()) setId else "$setId:$subExamId"
-        val attempt = ExamAttemptResult(examKey, correct, total, toeicScore)
+        val questionMaps = questions.map { questionToAttemptMap(it) }
 
-        if (uid.isNullOrBlank() || setId.isBlank()) return Result.success(attempt)
+        if (uid.isNullOrBlank() || setId.isBlank()) {
+            return Result.success(ExamAttemptResult(examKey, correct, total, toeicScore))
+        }
 
         return try {
             val now = Timestamp.now()
-            db.collection(FirestoreCollections.EXAM_ATTEMPTS)
+            val ref = db.collection(FirestoreCollections.EXAM_ATTEMPTS)
                 .add(
                     mapOf(
                         "uid" to uid,
@@ -510,8 +548,16 @@ class PracticeFirestoreRepository {
                         "submitted" to true,
                         "answeredCount" to answered,
                         "correctCount" to correct,
+                        "wrongCount" to wrong,
+                        "skippedCount" to skipped,
                         "totalCount" to total,
+                        "listening" to listeningCorrect,
+                        "listeningTotal" to listeningQs.size,
+                        "reading" to readingCorrect,
+                        "readingTotal" to readingQs.size,
+                        "timeText" to timeText,
                         "score" to toeicScore,
+                        "questions" to questionMaps,
                         "createdAt" to now
                     )
                 )
@@ -526,10 +572,138 @@ class PracticeFirestoreRepository {
                     )
                     .await()
             }
-            Result.success(attempt)
+            Result.success(
+                ExamAttemptResult(
+                    examId = examKey,
+                    correctCount = correct,
+                    totalCount = total,
+                    score = toeicScore,
+                    attemptId = ref.id
+                )
+            )
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /** Tải bài nộp (ưu tiên attemptId) để xem lại đáp án + giải thích. */
+    suspend fun loadAttemptReview(
+        uid: String?,
+        setId: String,
+        subExamId: String,
+        attemptId: String = ""
+    ): Result<ExamAttemptReview?> {
+        if (uid.isNullOrBlank()) return Result.success(null)
+        return try {
+            val doc = if (attemptId.isNotBlank()) {
+                db.collection(FirestoreCollections.EXAM_ATTEMPTS).document(attemptId).get().await()
+                    .takeIf { it.exists() && it.getString("uid") == uid }
+            } else {
+                val docs = db.collection(FirestoreCollections.EXAM_ATTEMPTS)
+                    .whereEqualTo("uid", uid)
+                    .get()
+                    .await()
+                    .documents
+                docs.filter { snap ->
+                    if (snap.getString("type") == "LISTENING") return@filter false
+                    if (snap.get("submitted") == false) return@filter false
+                    val docSet = snap.getString("setId").orEmpty()
+                    val docSub = snap.getString("subExamId").orEmpty()
+                    val docExam = snap.getString("examId").orEmpty()
+                    val sameSet = docSet == setId || docExam == setId || docExam.startsWith("$setId:")
+                    if (!sameSet) return@filter false
+                    when {
+                        subExamId.isBlank() -> docSub.isBlank() || docExam == setId
+                        else -> docSub == subExamId || docExam == "$setId:$subExamId"
+                    }
+                }.maxByOrNull { snap ->
+                    snap.getTimestamp("createdAt")?.toDate()?.time ?: 0L
+                }
+            } ?: return Result.success(null)
+
+            val questions = (doc.get("questions") as? List<*>)
+                ?.mapNotNull { raw ->
+                    val map = raw as? Map<*, *> ?: return@mapNotNull null
+                    mapAttemptQuestion(map)
+                }
+                .orEmpty()
+            if (questions.isEmpty()) return Result.success(null)
+
+            Result.success(
+                ExamAttemptReview(
+                    attemptId = doc.id,
+                    setId = doc.getString("setId").orEmpty().ifBlank { setId },
+                    subExamId = doc.getString("subExamId").orEmpty().ifBlank { subExamId },
+                    examId = doc.getString("examId").orEmpty(),
+                    examTitle = doc.getString("examTitle").orEmpty(),
+                    score = (doc.get("score") as? Number)?.toInt() ?: 0,
+                    correctCount = (doc.get("correctCount") as? Number)?.toInt()
+                        ?: questions.count {
+                            it.userAnswerIndex != null && it.userAnswerIndex == it.correctIndex
+                        },
+                    wrongCount = (doc.get("wrongCount") as? Number)?.toInt()
+                        ?: questions.count {
+                            it.userAnswerIndex != null && it.userAnswerIndex != it.correctIndex
+                        },
+                    skippedCount = (doc.get("skippedCount") as? Number)?.toInt()
+                        ?: questions.count { !it.isAnswered },
+                    totalCount = (doc.get("totalCount") as? Number)?.toInt()
+                        ?: questions.size,
+                    listening = (doc.get("listening") as? Number)?.toInt() ?: 0,
+                    listeningTotal = (doc.get("listeningTotal") as? Number)?.toInt() ?: 0,
+                    reading = (doc.get("reading") as? Number)?.toInt() ?: 0,
+                    readingTotal = (doc.get("readingTotal") as? Number)?.toInt() ?: 0,
+                    timeText = doc.getString("timeText").orEmpty().ifBlank { "0:00" },
+                    questions = questions
+                )
+            )
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun questionToAttemptMap(q: PracticeQuestion): Map<String, Any> {
+        return mapOf(
+            "number" to q.number,
+            "tag" to q.tag,
+            "stem" to q.stem,
+            "options" to q.options,
+            "correctIndex" to q.correctIndex,
+            "explanation" to q.explanation,
+            "translation" to q.translation,
+            "part" to q.part,
+            "imageUrl" to q.imageUrl,
+            "audioUrl" to q.audioUrl,
+            "hideOptions" to q.hideOptions,
+            "userAnswerIndex" to (q.userAnswerIndex ?: -1),
+            "flagged" to q.flagged
+        )
+    }
+
+    private fun mapAttemptQuestion(raw: Map<*, *>): PracticeQuestion? {
+        val options = (raw["options"] as? List<*>)?.map { it?.toString().orEmpty() }.orEmpty()
+        if (options.isEmpty() && raw["stem"] == null) return null
+        val number = (raw["number"] as? Number)?.toInt() ?: return null
+        val part = (raw["part"] as? Number)?.toInt()?.coerceIn(1, 7) ?: 5
+        val userRaw = (raw["userAnswerIndex"] as? Number)?.toInt()
+        val userAnswer = if (userRaw == null || userRaw < 0) null else userRaw
+        return PracticeQuestion(
+            number = number,
+            tag = raw["tag"]?.toString().orEmpty().ifBlank { "Part $part" },
+            stem = raw["stem"]?.toString().orEmpty(),
+            options = options,
+            correctIndex = (raw["correctIndex"] as? Number)?.toInt()
+                ?.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+                ?: 0,
+            explanation = raw["explanation"]?.toString().orEmpty(),
+            translation = raw["translation"]?.toString().orEmpty(),
+            part = part,
+            imageUrl = raw["imageUrl"]?.toString().orEmpty(),
+            audioUrl = raw["audioUrl"]?.toString().orEmpty(),
+            hideOptions = raw["hideOptions"] as? Boolean ?: false,
+            userAnswerIndex = userAnswer,
+            flagged = raw["flagged"] as? Boolean ?: false
+        )
     }
 
     // Đánh dấu / bỏ đánh dấu câu hỏi khó vào `user_bookmarks`

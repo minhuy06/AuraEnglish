@@ -15,19 +15,24 @@ import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityPracticeResultBinding
 import com.example.auraenglish.databinding.ItemPracticePartBinding
+import com.example.auraenglish.practice.data.ExamAttemptReview
 import com.example.auraenglish.practice.data.PracticeExam
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
 import com.example.auraenglish.practice.data.PracticePart
+import com.example.auraenglish.practice.data.PracticeResultSummary
 import com.example.auraenglish.practice.data.PracticeSession
 import kotlinx.coroutines.launch
 
-// Màn kết quả đề — chấm từ PracticeSession + lưu exam_attempts
+// Màn kết quả đề — chấm từ PracticeSession + lưu exam_attempts (kèm đáp án từng câu)
 class PracticeResultActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPracticeResultBinding
     private var exam: PracticeExam? = null
     private val repository = PracticeFirestoreRepository()
     private var submitted = false
+    private var attemptId: String = ""
+    private var setId: String = ""
+    private var subExamId: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,16 +46,70 @@ class PracticeResultActivity : AppCompatActivity() {
             insets
         }
 
+        setId = intent.getStringExtra(PracticeSession.EXTRA_SET_ID) ?: PracticeSession.setId
+        subExamId = intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID) ?: PracticeSession.subExamId
+        attemptId = intent.getStringExtra(PracticeSession.EXTRA_ATTEMPT_ID).orEmpty()
+
         val examId = intent.getStringExtra(PracticeSession.EXTRA_EXAM_ID)
             ?: PracticeSession.currentExamId
         exam = PracticeSession.exam?.takeIf { it.id == examId }
-        if (exam == null || PracticeSession.questions.isEmpty()) {
-            Toast.makeText(this, "Không có dữ liệu bài làm", Toast.LENGTH_SHORT).show()
-            finish()
+
+        if (exam != null && PracticeSession.questions.isNotEmpty()) {
+            bindFromSession()
+            submitAttemptOnce()
+            wireActions()
             return
         }
 
+        // Session mất (thoát app) — tải lại bài nộp từ Firestore
+        lifecycleScope.launch {
+            val uid = FirebaseProvider.currentUid() ?: SessionManager(this@PracticeResultActivity).getUid()
+            val resolvedSet = setId.ifBlank { examId.substringBefore(':') }
+            val review = repository.loadAttemptReview(
+                uid = uid,
+                setId = resolvedSet,
+                subExamId = subExamId.ifBlank {
+                    examId.substringAfter(':', missingDelimiterValue = "")
+                },
+                attemptId = attemptId
+            ).getOrNull()
+            if (review == null || review.questions.isEmpty()) {
+                Toast.makeText(
+                    this@PracticeResultActivity,
+                    "Không có dữ liệu bài làm",
+                    Toast.LENGTH_SHORT
+                ).show()
+                finish()
+                return@launch
+            }
+            applyReviewToSession(review)
+            bindSummary(
+                PracticeResultSummary(
+                    score = review.score,
+                    correct = review.correctCount,
+                    wrong = review.wrongCount,
+                    skipped = review.skippedCount,
+                    total = review.totalCount,
+                    listening = review.listening,
+                    listeningTotal = review.listeningTotal,
+                    reading = review.reading,
+                    readingTotal = review.readingTotal,
+                    timeText = review.timeText,
+                    partResults = PracticeSession.partsFromQuestions(review.questions)
+                        .map { it.done to it.total.coerceAtLeast(1) }
+                )
+            )
+            wireActions()
+        }
+    }
+
+    private fun bindFromSession() {
         val result = PracticeSession.buildResultSummary()
+        bindSummary(result)
+    }
+
+    private fun bindSummary(result: PracticeResultSummary) {
+        PracticeSession.result = result
         binding.tvScore.text = result.score.toString()
         binding.tvCorrectTotal.text = getString(
             R.string.practice_result_correct_total, result.correct, result.total
@@ -71,9 +130,32 @@ class PracticeResultActivity : AppCompatActivity() {
             val (done, total) = result.partResults.getOrElse(index) { part.done to part.total }
             bindPart(partBindings[index], part, done, total)
         }
+    }
 
-        submitAttemptOnce()
+    private fun applyReviewToSession(review: ExamAttemptReview) {
+        attemptId = review.attemptId
+        setId = review.setId.ifBlank { setId }
+        subExamId = review.subExamId.ifBlank { subExamId }
+        val title = review.examTitle.ifBlank { exam?.title.orEmpty() }
+        val practiceExam = exam ?: PracticeExam(
+            id = review.examId.ifBlank { setId },
+            index = "01",
+            title = title,
+            status = com.example.auraenglish.practice.data.ExamStatus.DONE,
+            parts = PracticeSession.partsFromQuestions(review.questions)
+        )
+        exam = practiceExam
+        PracticeSession.bindExam(
+            practiceExam = practiceExam,
+            loaded = review.questions,
+            examSetId = setId,
+            examSubId = subExamId
+        )
+        // Giữ nguyên đáp án đã nộp (bindExam copy questions nhưng userAnswer đã có trong review)
+        PracticeSession.questions = review.questions.map { it.copy() }.toMutableList()
+    }
 
+    private fun wireActions() {
         binding.btnClose.setOnClickListener {
             startActivity(
                 Intent(this, PracticeExamListActivity::class.java)
@@ -98,11 +180,13 @@ class PracticeResultActivity : AppCompatActivity() {
             )
         }
         binding.btnRetry.setOnClickListener {
-            val id = exam?.id.orEmpty()
+            val id = exam?.id.orEmpty().ifBlank { setId }
             PracticeSession.clear()
             startActivity(
                 Intent(this, PracticeExamOverviewActivity::class.java)
                     .putExtra(PracticeSession.EXTRA_EXAM_ID, id)
+                    .putExtra(PracticeSession.EXTRA_SET_ID, setId.ifBlank { id })
+                    .putExtra(PracticeSession.EXTRA_SUB_EXAM_ID, subExamId)
             )
             finish()
         }
@@ -111,6 +195,9 @@ class PracticeResultActivity : AppCompatActivity() {
             startActivity(
                 Intent(this, PracticeAnswerReviewActivity::class.java)
                     .putExtra(PracticeSession.EXTRA_EXAM_ID, exam?.id.orEmpty())
+                    .putExtra(PracticeSession.EXTRA_SET_ID, setId)
+                    .putExtra(PracticeSession.EXTRA_SUB_EXAM_ID, subExamId)
+                    .putExtra(PracticeSession.EXTRA_ATTEMPT_ID, attemptId)
                     .putExtra(PracticeSession.EXTRA_QUESTION_NUMBER, first)
             )
         }
@@ -121,16 +208,20 @@ class PracticeResultActivity : AppCompatActivity() {
         submitted = true
         val current = exam ?: return
         val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
-        val setId = intent.getStringExtra(PracticeSession.EXTRA_SET_ID) ?: PracticeSession.setId
-        val subId = intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID) ?: PracticeSession.subExamId
+        val resolvedSet = setId.ifBlank { current.id.substringBefore(':') }
+        val resolvedSub = subExamId
         lifecycleScope.launch {
             val saved = repository.submitAttempt(
                 uid = uid,
-                setId = setId.ifBlank { current.id.substringBefore(':') },
-                subExamId = subId,
+                setId = resolvedSet,
+                subExamId = resolvedSub,
                 examTitle = current.title,
-                questions = PracticeSession.questions
+                questions = PracticeSession.questions,
+                timeText = PracticeSession.result.timeText
             )
+            saved.onSuccess { result ->
+                attemptId = result.attemptId
+            }
             saved.onFailure {
                 Toast.makeText(
                     this@PracticeResultActivity,
@@ -138,7 +229,7 @@ class PracticeResultActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            repository.clearDraft(uid, setId, subId)
+            repository.clearDraft(uid, resolvedSet, resolvedSub)
         }
     }
 

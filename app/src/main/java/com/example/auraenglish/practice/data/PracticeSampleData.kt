@@ -89,6 +89,7 @@ object PracticeSession {
     const val EXTRA_EXAM_ID = "extra_exam_id"
     const val EXTRA_SET_ID = "extra_set_id"
     const val EXTRA_SUB_EXAM_ID = "extra_sub_exam_id"
+    const val EXTRA_ATTEMPT_ID = "extra_attempt_id"
     const val EXTRA_QUESTION_NUMBER = "extra_question_number"
     const val EXTRA_PART_NUMBER = "extra_part_number"
 
