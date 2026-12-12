@@ -52,6 +52,8 @@ class DashboardCategoryActivity : AppCompatActivity() {
     private lateinit var examAdapter: PracticeExamAdapter
     private lateinit var listenAdapter: ListeningExamAdapter
     private lateinit var examHeaderAdapter: DashboardSectionAdapter
+    private lateinit var listenHeaderAdapter: DashboardSectionAdapter
+    private lateinit var listAdapter: ConcatAdapter
     private val practiceRepository = PracticeFirestoreRepository()
     private val listeningRepository = ListeningFirestoreRepository()
     private var practiceExams: List<PracticeExam> = emptyList()
@@ -101,6 +103,7 @@ class DashboardCategoryActivity : AppCompatActivity() {
             }
         }
         examHeaderAdapter = DashboardSectionAdapter()
+        listenHeaderAdapter = DashboardSectionAdapter()
         examAdapter = PracticeExamAdapter { exam -> openExam(exam) }
         listenAdapter = ListeningExamAdapter { exam ->
             lifecycleScope.launch {
@@ -120,8 +123,15 @@ class DashboardCategoryActivity : AppCompatActivity() {
             }
         }
 
+        listAdapter = ConcatAdapter(
+            courseAdapter,
+            examHeaderAdapter,
+            examAdapter,
+            listenHeaderAdapter,
+            listenAdapter
+        )
         binding.courseList.layoutManager = LinearLayoutManager(this)
-        binding.courseList.setHasFixedSize(true)
+        binding.courseList.adapter = listAdapter
 
         PracticeNavHelper.bind(this, binding.bottomNavInclude, PracticeTab.PRACTICE)
 
@@ -197,7 +207,7 @@ class DashboardCategoryActivity : AppCompatActivity() {
         listeningListener = listeningRepository.observeListeningExams(
             onUpdate = { exams ->
                 listeningExams = exams
-                if (filter == CourseFilter.LISTEN) {
+                if (filter == CourseFilter.LISTEN || filter == CourseFilter.ALL) {
                     refresh(animate = false)
                 }
             },
@@ -225,49 +235,41 @@ class DashboardCategoryActivity : AppCompatActivity() {
     }
 
     private fun refresh(animate: Boolean) {
-        var itemCount = 0
-        when (filter) {
-            CourseFilter.EXAM -> {
-                binding.etSearch.hint = getString(R.string.practice_search_hint_exam)
-                examHeaderAdapter.setTitle("")
-                val exams = filteredExams()
-                examAdapter.submitList(exams)
-                binding.courseList.adapter = examAdapter
-                itemCount = exams.size
-            }
-            CourseFilter.LISTEN -> {
-                binding.etSearch.hint = getString(R.string.listen_title)
-                listeningExams.forEach { ListeningSession.refreshProgress(it) }
-                val items = filteredListen()
-                listenAdapter.submitList(items.toList())
-                binding.courseList.adapter = listenAdapter
-                itemCount = items.size
-            }
-            CourseFilter.ALL -> {
-                binding.etSearch.hint = getString(R.string.dash_search_all)
-                val courses = DashboardSampleData.filteredCourses(CourseFilter.ALL, query)
-                val exams = filteredExams()
-                courseAdapter.submitList(courses)
-                examHeaderAdapter.setTitle(
-                    if (exams.isEmpty()) "" else getString(R.string.dash_section_exams)
-                )
-                examAdapter.submitList(exams)
-                binding.courseList.adapter = ConcatAdapter(
-                    courseAdapter,
-                    examHeaderAdapter,
-                    examAdapter
-                )
-                itemCount = courses.size + exams.size
-            }
-            else -> {
-                binding.etSearch.hint = getString(R.string.dash_search_courses)
-                examHeaderAdapter.setTitle("")
-                val courses = DashboardSampleData.filteredCourses(filter, query)
-                courseAdapter.submitList(courses)
-                binding.courseList.adapter = courseAdapter
-                itemCount = courses.size
-            }
+        val showCourses = filter != CourseFilter.EXAM && filter != CourseFilter.LISTEN
+        val showExams = filter == CourseFilter.ALL || filter == CourseFilter.EXAM
+        val showListen = filter == CourseFilter.ALL || filter == CourseFilter.LISTEN
+
+        val courses = if (showCourses) {
+            DashboardSampleData.filteredCourses(filter, query)
+        } else {
+            emptyList()
         }
+        val exams = if (showExams) filteredExams() else emptyList()
+        val lessons = if (showListen) {
+            listeningExams.forEach { ListeningSession.refreshProgress(it) }
+            filteredListen()
+        } else {
+            emptyList()
+        }
+
+        binding.etSearch.hint = when (filter) {
+            CourseFilter.EXAM -> getString(R.string.practice_search_hint_exam)
+            CourseFilter.LISTEN -> getString(R.string.listen_title)
+            CourseFilter.ALL -> getString(R.string.dash_search_all)
+            else -> getString(R.string.dash_search_courses)
+        }
+
+        courseAdapter.submitList(courses.toList())
+        examHeaderAdapter.setTitle(
+            if (exams.isEmpty() || filter == CourseFilter.EXAM) "" else getString(R.string.dash_section_exams)
+        )
+        examAdapter.submitList(exams.toList())
+        listenHeaderAdapter.setTitle(
+            if (lessons.isEmpty() || filter == CourseFilter.LISTEN) "" else getString(R.string.dash_section_listen)
+        )
+        listenAdapter.submitList(lessons.toList())
+
+        val itemCount = courses.size + exams.size + lessons.size
 
         val empty = itemCount == 0
         binding.emptyState.isVisible = empty

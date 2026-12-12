@@ -11,8 +11,14 @@ class DashboardSectionAdapter(
 ) : RecyclerView.Adapter<DashboardSectionAdapter.VH>() {
 
     fun setTitle(value: String) {
+        val hadItem = title.isNotBlank()
+        val hasItem = value.isNotBlank()
         title = value
-        notifyItemChanged(0)
+        when {
+            hadItem && hasItem -> notifyItemChanged(0)
+            !hadItem && hasItem -> notifyItemInserted(0)
+            hadItem && !hasItem -> notifyItemRemoved(0)
+        }
     }
 
     override fun getItemCount() = if (title.isBlank()) 0 else 1
