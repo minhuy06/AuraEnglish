@@ -62,7 +62,9 @@ data class PracticeResultSummary(
     val skipped: Int = 0,
     val total: Int = 0,
     val listening: Int = 0,
+    val listeningTotal: Int = 0,
     val reading: Int = 0,
+    val readingTotal: Int = 0,
     val timeText: String = "00:00",
     val partResults: List<Pair<Int, Int>> = emptyList()
 )
@@ -179,17 +181,11 @@ object PracticeSession {
         val score = ((correct.toDouble() / total) * 990).toInt().coerceIn(0, 990)
         val listeningQs = questions.filter { it.part in 1..4 }
         val readingQs = questions.filter { it.part in 5..7 }
-        val listeningCorrect = listeningQs.count { it.userAnswerIndex == it.correctIndex }
-        val readingCorrect = readingQs.count { it.userAnswerIndex == it.correctIndex }
-        val listeningScore = if (listeningQs.isEmpty()) {
-            0
-        } else {
-            ((listeningCorrect.toDouble() / listeningQs.size) * 495).toInt()
+        val listeningCorrect = listeningQs.count {
+            it.userAnswerIndex != null && it.userAnswerIndex == it.correctIndex
         }
-        val readingScore = if (readingQs.isEmpty()) {
-            0
-        } else {
-            ((readingCorrect.toDouble() / readingQs.size) * 495).toInt()
+        val readingCorrect = readingQs.count {
+            it.userAnswerIndex != null && it.userAnswerIndex == it.correctIndex
         }
         val elapsed = if (startedAtMs > 0) System.currentTimeMillis() - startedAtMs else 0L
         val minutes = (elapsed / 60000).toInt()
@@ -205,8 +201,10 @@ object PracticeSession {
             wrong = wrong,
             skipped = skipped,
             total = total,
-            listening = listeningScore,
-            reading = readingScore,
+            listening = listeningCorrect,
+            listeningTotal = listeningQs.size,
+            reading = readingCorrect,
+            readingTotal = readingQs.size,
             timeText = "%d:%02d".format(minutes, seconds),
             partResults = partResults
         )

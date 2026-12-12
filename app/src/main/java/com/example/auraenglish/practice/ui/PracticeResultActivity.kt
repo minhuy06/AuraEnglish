@@ -56,8 +56,8 @@ class PracticeResultActivity : AppCompatActivity() {
             R.string.practice_result_correct_total, result.correct, result.total
         )
         binding.tvTime.text = getString(R.string.practice_result_time, result.timeText)
-        binding.tvListening.text = "${result.listening} / 495"
-        binding.tvReading.text = "${result.reading} / 495"
+        binding.tvListening.text = "${result.listening} / ${result.listeningTotal}"
+        binding.tvReading.text = "${result.reading} / ${result.readingTotal}"
         binding.tvStatCorrect.text = "${getString(R.string.practice_stat_correct)}\n${result.correct}"
         binding.tvStatWrong.text = "${getString(R.string.practice_stat_wrong)}\n${result.wrong}"
         binding.tvStatSkip.text = "${getString(R.string.practice_stat_skip)}\n${result.skipped}"
