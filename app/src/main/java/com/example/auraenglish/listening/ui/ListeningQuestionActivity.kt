@@ -38,6 +38,7 @@ class ListeningQuestionActivity : AppCompatActivity() {
     private var questionIndex = 0
     private var player: MediaPlayer? = null
     private var userSeeking = false
+    private val revealedIndexes = mutableSetOf<Int>()
     private val repository = ListeningFirestoreRepository()
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
@@ -86,6 +87,7 @@ class ListeningQuestionActivity : AppCompatActivity() {
         binding.btnClose.setOnClickListener { confirmLeave() }
         binding.btnPlay.setOnClickListener { togglePlay() }
         binding.btnSubmit.setOnClickListener { submitCurrent() }
+        binding.btnRevealAnswer.setOnClickListener { revealAnswer() }
         binding.btnPrev.setOnClickListener { moveQuestion(-1) }
         binding.btnNext.setOnClickListener { moveQuestion(1) }
 
@@ -149,13 +151,32 @@ class ListeningQuestionActivity : AppCompatActivity() {
             if (q.submitted) R.string.listen_resubmit else R.string.listen_submit
         )
         renderWordResult(q)
+        renderReveal(q)
         preparePlayer(q)
+    }
+
+    private fun revealAnswer() {
+        revealedIndexes.add(questionIndex)
+        renderReveal(current())
+    }
+
+    private fun renderReveal(q: ListeningQuestion) {
+        val revealed = questionIndex in revealedIndexes
+        binding.btnRevealAnswer.isVisible = !revealed
+        binding.tvRevealAnswer.isVisible = revealed
+        if (revealed) {
+            binding.tvRevealAnswer.text = getString(R.string.listen_answer_label) + ": " + q.answerText
+            binding.tvBlankPattern.text = q.answerText
+            binding.tvBlankPattern.setTextColor(getColor(R.color.listen_correct))
+        }
     }
 
     private fun renderWordResult(q: ListeningQuestion) {
         if (!q.submitted || q.wordResults.isEmpty()) {
-            binding.tvBlankPattern.text = q.blankPattern
-            binding.tvBlankPattern.setTextColor(getColor(R.color.listen_blank))
+            if (questionIndex !in revealedIndexes) {
+                binding.tvBlankPattern.text = q.blankPattern
+                binding.tvBlankPattern.setTextColor(getColor(R.color.listen_blank))
+            }
             binding.tvResultLabel.isVisible = false
             binding.tvWordResult.isVisible = false
             return

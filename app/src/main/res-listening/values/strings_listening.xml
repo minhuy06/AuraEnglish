@@ -16,6 +16,8 @@
     <string name="listen_next">Câu sau</string>
     <string name="listen_time_fmt">%1$s / %2$s</string>
     <string name="listen_empty_answer">Hãy nhập đáp án trước khi nộp</string>
+    <string name="listen_reveal_answer">Xem đáp án</string>
+    <string name="listen_answer_label">Đáp án đúng</string>
     <string name="listen_result_label">Kết quả từng từ</string>
     <string name="dash_filter_listen">Luyện nghe</string>
 </resources>
