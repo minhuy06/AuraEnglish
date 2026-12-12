@@ -63,9 +63,22 @@ class PracticeExamAdapter(
                     tvStatus.setCompoundDrawablesWithIntrinsicBounds(
                         R.drawable.ic_practice_status_doing, 0, 0, 0
                     )
-                    val left = ((200 - exam.answeredCount).coerceAtLeast(0) * 0.6)
-                        .toInt().coerceAtLeast(1)
-                    tvEta.text = context.getString(R.string.practice_eta_left, left)
+                    val totalQ = Regex("""(\d+)\s*câu""")
+                        .find(exam.meta)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        ?: exam.durationMinutes.takeIf { it > 0 }?.let { it * 2 }
+                        ?: exam.answeredCount.coerceAtLeast(1)
+                    val remainingQ = (totalQ - exam.answeredCount).coerceAtLeast(0)
+                    val left = if (exam.durationMinutes > 0 && totalQ > 0) {
+                        ((remainingQ.toDouble() / totalQ) * exam.durationMinutes)
+                            .toInt().coerceAtLeast(if (remainingQ > 0) 1 else 0)
+                    } else {
+                        (remainingQ * 0.6).toInt().coerceAtLeast(if (remainingQ > 0) 1 else 0)
+                    }
+                    tvEta.text = if (left > 0) {
+                        context.getString(R.string.practice_eta_left, left)
+                    } else {
+                        ""
+                    }
                 }
                 ExamStatus.DONE -> {
                     tvStatus.text = context.getString(R.string.practice_status_done, exam.score)

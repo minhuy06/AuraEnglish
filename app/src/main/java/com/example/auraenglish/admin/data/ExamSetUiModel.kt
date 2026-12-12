@@ -34,6 +34,7 @@ data class ExamSetUiModel(
     val status: ExamShopStatus = ExamShopStatus.SELLING,
     val examCount: Int = 0,
     val questionCount: Int = 0,
+    val durationMinutes: Int = 0,
     val purchaseCount: Int = 0,
     val attemptCount: Int = 0,
     val avgScore: Int = 0,
@@ -93,6 +94,7 @@ data class ExamSetUiModel(
         const val FIELD_STATUS = "status"
         const val FIELD_EXAM_COUNT = "examCount"
         const val FIELD_QUESTION_COUNT = "questionCount"
+        const val FIELD_DURATION_MINUTES = "durationMinutes"
         const val FIELD_PURCHASE_COUNT = "purchaseCount"
         const val FIELD_ATTEMPT_COUNT = "attemptCount"
         const val FIELD_AVG_SCORE = "avgScore"
@@ -107,6 +109,7 @@ data class ExamSetUiModel(
             val price = (data[FIELD_PRICE] as? Number)?.toLong() ?: 0L
             val examCount = (data[FIELD_EXAM_COUNT] as? Number)?.toInt() ?: 0
             val questionCount = (data[FIELD_QUESTION_COUNT] as? Number)?.toInt() ?: 0
+            val durationMinutes = (data[FIELD_DURATION_MINUTES] as? Number)?.toInt() ?: 0
             val purchaseCount = (data[FIELD_PURCHASE_COUNT] as? Number)?.toInt() ?: 0
             val attemptCount = (data[FIELD_ATTEMPT_COUNT] as? Number)?.toInt() ?: 0
             val avgScore = (data[FIELD_AVG_SCORE] as? Number)?.toInt() ?: 0
@@ -129,6 +132,7 @@ data class ExamSetUiModel(
                 status = ExamShopStatus.fromValue(data[FIELD_STATUS] as? String),
                 examCount = examCount,
                 questionCount = questionCount,
+                durationMinutes = durationMinutes,
                 purchaseCount = purchaseCount,
                 attemptCount = attemptCount,
                 avgScore = avgScore,

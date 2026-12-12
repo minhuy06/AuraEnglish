@@ -47,12 +47,15 @@ class PracticeFirestoreRepository {
                         attempt.first > 0 -> ExamStatus.DOING
                         else -> ExamStatus.TODO
                     }
-                    val qTotal = exam.questionCount.takeIf { it > 0 } ?: 200
+                    val qTotal = exam.questionCount.coerceAtLeast(0)
+                    val duration = exam.durationMinutes.takeIf { it > 0 }
+                        ?: estimateDurationMinutes(qTotal)
                     PracticeExam(
                         id = exam.id,
                         index = (idx + 1).toString().padStart(2, '0'),
                         title = exam.title,
-                        meta = "$qTotal câu - 120 phút Listening + Reading",
+                        meta = formatExamMeta(qTotal, duration),
+                        durationMinutes = duration,
                         status = status,
                         answeredCount = attempt?.first ?: 0,
                         score = attempt?.second ?: 0,
@@ -115,22 +118,32 @@ class PracticeFirestoreRepository {
     /** Tải metadata bộ đề từ kho `toeic_exams`. */
     suspend fun loadExamMeta(examId: String): Result<PracticeExam> {
         return try {
-            val doc = db.collection(FirestoreCollections.TOEIC_EXAMS).document(examId).get().await()
+            val examRef = db.collection(FirestoreCollections.TOEIC_EXAMS).document(examId)
+            val doc = examRef.get().await()
             if (!doc.exists()) {
                 return Result.failure(IllegalArgumentException("Không tìm thấy đề trong kho đề."))
             }
             val model = ExamSetUiModel.fromMap(doc.id, doc.data.orEmpty())
             val qTotal = model.questionCount.takeIf { it > 0 } ?: 0
+            var duration = model.durationMinutes
+            if (duration <= 0) {
+                val subDurations = examRef.collection("exams")
+                    .get()
+                    .await()
+                    .documents
+                    .mapNotNull { (it.get("durationMinutes") as? Number)?.toInt()?.takeIf { m -> m > 0 } }
+                duration = subDurations.maxOrNull() ?: 0
+            }
+            if (duration <= 0) {
+                duration = estimateDurationMinutes(qTotal)
+            }
             Result.success(
                 PracticeExam(
                     id = model.id,
                     index = model.id.takeLast(2).padStart(2, '0'),
                     title = model.title,
-                    meta = if (qTotal > 0) {
-                        "$qTotal câu · từ kho đề"
-                    } else {
-                        "Đề từ kho đề"
-                    },
+                    meta = formatExamMeta(qTotal, duration),
+                    durationMinutes = duration,
                     status = ExamStatus.TODO,
                     parts = emptyList()
                 )
@@ -228,13 +241,32 @@ class PracticeFirestoreRepository {
             return Result.failure(IllegalStateException("Đề chưa có câu hỏi trong kho đề."))
         }
         val parts = PracticeSession.partsFromQuestions(questions)
+        val qCount = questions.size
+        val duration = meta.durationMinutes.takeIf { it > 0 } ?: estimateDurationMinutes(qCount)
         val exam = meta.copy(
             parts = parts,
             answeredCount = questions.count { it.isAnswered },
-            meta = "${questions.size} câu · từ kho đề"
+            durationMinutes = duration,
+            meta = formatExamMeta(qCount, duration)
         )
         PracticeSession.bindExam(exam, questions)
         return Result.success(exam)
+    }
+
+    fun formatExamMeta(questionCount: Int, durationMinutes: Int): String {
+        val q = questionCount.coerceAtLeast(0)
+        val m = durationMinutes.coerceAtLeast(0)
+        return when {
+            q == 0 && m == 0 -> "Chưa có câu hỏi"
+            m == 0 -> "$q câu"
+            else -> "$q câu - $m phút Listening + Reading"
+        }
+    }
+
+    fun estimateDurationMinutes(questionCount: Int): Int {
+        if (questionCount <= 0) return 0
+        // ~36 giây/câu theo nhịp TOEIC, tối thiểu 1 phút
+        return (questionCount * 0.6).toInt().coerceAtLeast(1)
     }
 
     // Nộp bài, chấm điểm tự động và lưu vào `exam_attempts`

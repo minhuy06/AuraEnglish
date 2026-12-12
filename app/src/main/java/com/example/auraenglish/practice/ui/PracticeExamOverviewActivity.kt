@@ -93,8 +93,13 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
         val title = loaded.title.ifBlank {
             getString(R.string.practice_exam_detail_title, loaded.index)
         }
-        binding.tvExamTitle.text = title
         binding.tvHeroTitle.text = title
+        binding.tvHeroMeta.text = loaded.meta.ifBlank {
+            repository.formatExamMeta(
+                PracticeSession.questions.size,
+                loaded.durationMinutes
+            )
+        }
         binding.btnContinue.text = if (loaded.status == ExamStatus.TODO) {
             getString(R.string.practice_start)
         } else {
@@ -108,8 +113,13 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
 
     private fun refreshParts(loaded: PracticeExam) {
         val parts = PracticeSession.partsFromQuestions(PracticeSession.questions)
-        exam = loaded.copy(parts = parts)
+        val qCount = PracticeSession.questions.size
+        val duration = loaded.durationMinutes.takeIf { it > 0 }
+            ?: repository.estimateDurationMinutes(qCount)
+        val meta = repository.formatExamMeta(qCount, duration)
+        exam = loaded.copy(parts = parts, durationMinutes = duration, meta = meta)
         PracticeSession.exam = exam
+        binding.tvHeroMeta.text = meta
         val partBindings = listOf(
             binding.part1, binding.part2, binding.part3, binding.part4,
             binding.part5, binding.part6, binding.part7
