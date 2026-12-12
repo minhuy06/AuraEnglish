@@ -35,7 +35,7 @@ object DashboardSampleData {
         DashCourse("Ngữ pháp trọng tâm", 0, 40, 38, 40, CourseFilter.GRAMMAR, R.drawable.bg_dash_skill_grammar, R.drawable.ic_dash_grammar, doneLabel = true),
         DashCourse("Từ vựng thông dụng", 15, 60, 10, 48, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab),
         DashCourse("Từ vựng giao tiếp", 12, 48, 12, 48, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab)
-        // Tab Luyện đề dùng PracticeSampleData.exams — không list course giả
+        // Tab Luyện đề lấy đề từ Firestore kho đề — không list course giả
     )
 
     val storeItems = listOf(
