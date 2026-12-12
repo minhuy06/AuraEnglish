@@ -15,6 +15,40 @@ class AdminExamShopRepository {
 
     private val collection = FirebaseProvider.db.collection(FirestoreCollections.TOEIC_EXAMS)
 
+    /**
+     * Part 1–2: `options` chỉ là ["A","B","C","D"] (hoặc 3 chữ Part 2),
+     * nội dung chấm/xem lại nằm ở `answerKey`. `hideOptions` mặc định true với Part 1–2.
+     */
+    private fun resolveImportOptions(
+        obj: JSONObject,
+        part: Int,
+        groupHideOptions: Boolean?
+    ): Pair<List<String>, Boolean> {
+        val hideOptions = when {
+            obj.has("hideOptions") -> obj.optBoolean("hideOptions")
+            groupHideOptions != null -> groupHideOptions
+            else -> part in 1..2
+        }
+        val answerKeyArr = obj.optJSONArray("answerKey")
+        val optionsArr = obj.optJSONArray("options")
+        val fromAnswerKey = if (answerKeyArr != null && answerKeyArr.length() > 0) {
+            (0 until answerKeyArr.length()).map { answerKeyArr.optString(it, "").trim() }
+        } else {
+            emptyList()
+        }
+        val fromOptions = if (optionsArr != null && optionsArr.length() > 0) {
+            (0 until optionsArr.length()).map { optionsArr.optString(it, "").trim() }
+        } else {
+            emptyList()
+        }
+        val stored = when {
+            fromAnswerKey.isNotEmpty() -> fromAnswerKey
+            fromOptions.isNotEmpty() -> fromOptions
+            else -> emptyList()
+        }
+        return stored to hideOptions
+    }
+
     // Lắng nghe realtime danh sách bộ đề (đồng bộ tức thì với Cửa hàng học viên)
     fun observeExamSets(
         onUpdate: (List<ExamSetUiModel>) -> Unit,
@@ -249,7 +283,8 @@ class AdminExamShopRepository {
                 groupId: String,
                 groupPassage: String,
                 groupImageUrl: String,
-                groupAudioUrl: String
+                groupAudioUrl: String,
+                groupHideOptions: Boolean?
             ): Result<Unit> {
                 orderCounter++
                 val part = obj.optInt("part", defaultPart).coerceIn(1, 7)
@@ -258,15 +293,14 @@ class AdminExamShopRepository {
                     return Result.failure(IllegalArgumentException("Câu hỏi #$orderCounter (Part $part) thiếu trường 'content'."))
                 }
 
-                val optionsJson = obj.optJSONArray("options")
-                    ?: return Result.failure(IllegalArgumentException("Câu hỏi #$orderCounter thiếu mảng 'options'."))
-                val options = mutableListOf<String>()
-                for (j in 0 until optionsJson.length()) {
-                    options.add(optionsJson.optString(j, ""))
-                }
+                val (options, hideOptions) = resolveImportOptions(obj, part, groupHideOptions)
                 val minOptions = if (part == 2) 3 else 4
                 if (options.size < minOptions) {
-                    return Result.failure(IllegalArgumentException("Câu hỏi #$orderCounter (Part $part) cần ít nhất $minOptions đáp án."))
+                    return Result.failure(
+                        IllegalArgumentException(
+                            "Câu hỏi #$orderCounter (Part $part) cần 'answerKey' hoặc 'options' (≥$minOptions)."
+                        )
+                    )
                 }
 
                 val correctIndex = obj.optInt("correctIndex", 0).coerceIn(0, options.lastIndex)
@@ -283,6 +317,7 @@ class AdminExamShopRepository {
                     "groupId" to groupId,
                     "content" to content,
                     "options" to options,
+                    "hideOptions" to hideOptions,
                     "correctIndex" to correctIndex,
                     "explanation" to explanation,
                     "createdAt" to now
@@ -310,6 +345,11 @@ class AdminExamShopRepository {
                     val groupPassage = groupObj.optString("passage", "").trim()
                     val groupImageUrl = groupObj.optString("imageUrl", "").trim()
                     val groupAudioUrl = groupObj.optString("audioUrl", "").trim()
+                    val groupHideOptions = if (groupObj.has("hideOptions")) {
+                        groupObj.optBoolean("hideOptions")
+                    } else {
+                        null
+                    }
                     val qArray = groupObj.optJSONArray("questions")
                         ?: return Result.failure(IllegalArgumentException("Group #${g + 1} thiếu mảng 'questions'."))
 
@@ -320,7 +360,8 @@ class AdminExamShopRepository {
                             groupId = groupId,
                             groupPassage = groupPassage,
                             groupImageUrl = groupImageUrl,
-                            groupAudioUrl = groupAudioUrl
+                            groupAudioUrl = groupAudioUrl,
+                            groupHideOptions = groupHideOptions
                         )
                         if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
                     }
@@ -339,7 +380,8 @@ class AdminExamShopRepository {
                         groupId = qObj.optString("groupId", "p${qPart}_q${i + 1}"),
                         groupPassage = "",
                         groupImageUrl = "",
-                        groupAudioUrl = ""
+                        groupAudioUrl = "",
+                        groupHideOptions = null
                     )
                     if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
                 }
@@ -485,7 +527,8 @@ class AdminExamShopRepository {
                 groupId: String,
                 groupPassage: String,
                 groupImageUrl: String,
-                groupAudioUrl: String
+                groupAudioUrl: String,
+                groupHideOptions: Boolean?
             ): Result<Unit> {
                 orderCounter++
                 val part = obj.optInt("part", defaultPart).coerceIn(1, 7)
@@ -493,12 +536,14 @@ class AdminExamShopRepository {
                 if (content.isEmpty() && part !in 1..2) {
                     return Result.failure(IllegalArgumentException("Câu #$orderCounter (Part $part) thiếu 'content'."))
                 }
-                val optionsJson = obj.optJSONArray("options")
-                    ?: return Result.failure(IllegalArgumentException("Câu #$orderCounter thiếu 'options'."))
-                val options = (0 until optionsJson.length()).map { optionsJson.optString(it, "") }
+                val (options, hideOptions) = resolveImportOptions(obj, part, groupHideOptions)
                 val minOptions = if (part == 2) 3 else 4
                 if (options.size < minOptions) {
-                    return Result.failure(IllegalArgumentException("Câu #$orderCounter (Part $part) cần ít nhất $minOptions đáp án."))
+                    return Result.failure(
+                        IllegalArgumentException(
+                            "Câu #$orderCounter (Part $part) cần 'answerKey' hoặc 'options' (≥$minOptions)."
+                        )
+                    )
                 }
                 parsed.add(
                     ExamQuestionItem(
@@ -511,7 +556,8 @@ class AdminExamShopRepository {
                         explanation = obj.optString("explanation", "").trim(),
                         passage = obj.optString("passage", groupPassage).trim(),
                         imageUrl = obj.optString("imageUrl", groupImageUrl).trim(),
-                        audioUrl = obj.optString("audioUrl", groupAudioUrl).trim()
+                        audioUrl = obj.optString("audioUrl", groupAudioUrl).trim(),
+                        hideOptions = hideOptions
                     )
                 )
                 return Result.success(Unit)
@@ -525,6 +571,7 @@ class AdminExamShopRepository {
                     val gObj = groups.getJSONObject(g)
                     val gPart = gObj.optInt("part", 5)
                     val gId = gObj.optString("groupId", "p${gPart}_g${g + 1}")
+                    val groupHide = if (gObj.has("hideOptions")) gObj.optBoolean("hideOptions") else null
                     val qArr = gObj.optJSONArray("questions")
                         ?: return Result.failure(IllegalArgumentException("Group #${g + 1} thiếu 'questions'."))
                     for (q in 0 until qArr.length()) {
@@ -534,7 +581,8 @@ class AdminExamShopRepository {
                             gId,
                             gObj.optString("passage", "").trim(),
                             gObj.optString("imageUrl", "").trim(),
-                            gObj.optString("audioUrl", "").trim()
+                            gObj.optString("audioUrl", "").trim(),
+                            groupHide
                         )
                         if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
                     }
@@ -545,7 +593,10 @@ class AdminExamShopRepository {
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
                     val qPart = obj.optInt("part", 5)
-                    val res = parseOne(obj, qPart, obj.optString("groupId", "p${qPart}_q${i + 1}"), "", "", "")
+                    val res = parseOne(
+                        obj, qPart, obj.optString("groupId", "p${qPart}_q${i + 1}"),
+                        "", "", "", null
+                    )
                     if (res.isFailure) return Result.failure(res.exceptionOrNull()!!)
                 }
             }
@@ -573,6 +624,7 @@ class AdminExamShopRepository {
                     "groupId" to q.groupId,
                     "content" to q.content,
                     "options" to q.options,
+                    "hideOptions" to q.hideOptions,
                     "correctIndex" to q.correctIndex,
                     "explanation" to q.explanation,
                     "createdAt" to now

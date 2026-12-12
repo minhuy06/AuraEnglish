@@ -35,7 +35,8 @@ data class ExamQuestionItem(
     val explanation: String = "",
     val passage: String = "",
     val imageUrl: String = "",
-    val audioUrl: String = ""
+    val audioUrl: String = "",
+    val hideOptions: Boolean = false
 ) {
     val correctLetter: String
         get() = listOf("A", "B", "C", "D").getOrElse(correctIndex) { "A" }
@@ -45,9 +46,11 @@ data class ExamQuestionItem(
             val opts = (data["options"] as? List<*>)
                 ?.mapNotNull { it as? String }
                 .orEmpty()
+            val part = (data["part"] as? Number)?.toInt() ?: 5
+            val hideOptions = data["hideOptions"] as? Boolean ?: (part in 1..2)
             return ExamQuestionItem(
                 id = id,
-                part = (data["part"] as? Number)?.toInt() ?: 5,
+                part = part,
                 order = (data["order"] as? Number)?.toInt() ?: 1,
                 groupId = data["groupId"] as? String ?: "",
                 content = data["content"] as? String ?: "",
@@ -56,7 +59,8 @@ data class ExamQuestionItem(
                 explanation = data["explanation"] as? String ?: "",
                 passage = data["passage"] as? String ?: "",
                 imageUrl = data["imageUrl"] as? String ?: "",
-                audioUrl = data["audioUrl"] as? String ?: ""
+                audioUrl = data["audioUrl"] as? String ?: "",
+                hideOptions = hideOptions
             )
         }
     }

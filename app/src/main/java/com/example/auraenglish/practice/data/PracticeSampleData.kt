@@ -37,6 +37,8 @@ data class PracticeQuestion(
     val part: Int = 5,
     val imageUrl: String = "",
     val audioUrl: String = "",
+    /** Part 1–2: chỉ hiện A/B/C/D khi làm bài; đáp án đầy đủ vẫn lưu trong options để chấm/xem lại. */
+    val hideOptions: Boolean = false,
     var userAnswerIndex: Int? = null,
     var flagged: Boolean = false
 ) {

@@ -337,6 +337,7 @@ class PracticeFirestoreRepository {
             passage.isNotBlank() -> passage
             else -> "[Part $part]"
         }
+        val hideOptions = doc.getBoolean("hideOptions") ?: (part in 1..2)
         return PracticeQuestion(
             number = (doc.get("order") as? Number)?.toInt() ?: (idx + 1),
             tag = "Part $part",
@@ -349,7 +350,8 @@ class PracticeFirestoreRepository {
             translation = doc.getString("translation").orEmpty(),
             part = part,
             imageUrl = doc.getString("imageUrl").orEmpty(),
-            audioUrl = doc.getString("audioUrl").orEmpty()
+            audioUrl = doc.getString("audioUrl").orEmpty(),
+            hideOptions = hideOptions
         )
     }
 

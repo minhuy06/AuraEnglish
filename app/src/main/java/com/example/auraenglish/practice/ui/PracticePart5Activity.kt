@@ -344,7 +344,9 @@ class PracticePart5Activity : AppCompatActivity() {
         question: PracticeQuestion
     ) {
         item.tvLetter.text = letter
-        item.tvOption.text = text
+        // Part 1–2: chỉ hiện chữ cái (đáp án nằm trong audio), không hiện nội dung lựa chọn
+        item.tvOption.text = if (question.hideOptions) "" else text
+        item.tvOption.isVisible = !question.hideOptions
         val selected = question.userAnswerIndex == index
         item.root.setBackgroundResource(
             if (selected) R.drawable.bg_practice_option_selected else R.drawable.bg_practice_option
