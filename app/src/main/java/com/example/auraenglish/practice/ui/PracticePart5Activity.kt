@@ -38,7 +38,6 @@ class PracticePart5Activity : AppCompatActivity() {
     private var currentNumber = 1
     private var player: MediaPlayer? = null
     private var audioReady = false
-    private val revealedNumbers = mutableSetOf<Int>()
     private val repository = PracticeFirestoreRepository()
     private val optionBindings: List<ItemPracticeOptionBinding> by lazy {
         listOf(binding.optionA, binding.optionB, binding.optionC, binding.optionD)
@@ -105,10 +104,6 @@ class PracticePart5Activity : AppCompatActivity() {
         binding.btnPrev.setOnClickListener { moveQuestion(-1) }
         binding.btnNext.setOnClickListener { moveQuestion(1) }
         binding.btnPlayAudio.setOnClickListener { toggleAudio() }
-        binding.btnRevealAnswer.setOnClickListener {
-            revealedNumbers.add(currentNumber)
-            showQuestion(currentNumber)
-        }
 
         showQuestion(currentNumber)
     }
@@ -218,22 +213,14 @@ class PracticePart5Activity : AppCompatActivity() {
         binding.btnBookmark.alpha = if (question.flagged) 1f else 0.4f
         bindQuestionMedia(question)
 
-        val revealed = number in revealedNumbers
         optionBindings.forEachIndexed { index, item ->
             val text = question.options.getOrNull(index)
             if (text == null) {
                 item.root.visibility = View.GONE
             } else {
                 item.root.visibility = View.VISIBLE
-                bindOption(item, index, ('A' + index).toString(), text, question, revealed)
+                bindOption(item, index, ('A' + index).toString(), text, question)
             }
-        }
-        binding.btnRevealAnswer.isVisible = !revealed
-        binding.tvRevealExplanation.isVisible = revealed
-        if (revealed) {
-            val letter = ('A' + question.correctIndex).toString()
-            val explain = question.explanation.trim().ifBlank { "Chưa có giải thích." }
-            binding.tvRevealExplanation.text = "Đáp án $letter. $explain"
         }
 
         refreshFlagBanner()
@@ -375,40 +362,24 @@ class PracticePart5Activity : AppCompatActivity() {
         index: Int,
         letter: String,
         text: String,
-        question: PracticeQuestion,
-        revealed: Boolean
+        question: PracticeQuestion
     ) {
         item.tvLetter.text = letter
-        val showText = revealed || !question.hideOptions
-        item.tvOption.text = if (showText) text else ""
-        item.tvOption.isVisible = showText && text.isNotBlank()
+        // Part 1–2: chỉ hiện chữ cái (đáp án nằm trong audio), không hiện nội dung lựa chọn
+        item.tvOption.text = if (question.hideOptions) "" else text
+        item.tvOption.isVisible = !question.hideOptions
         val selected = question.userAnswerIndex == index
-        val isCorrect = revealed && index == question.correctIndex
         item.root.setBackgroundResource(
-            when {
-                isCorrect -> R.drawable.bg_practice_option_correct
-                selected -> R.drawable.bg_practice_option_selected
-                else -> R.drawable.bg_practice_option
-            }
+            if (selected) R.drawable.bg_practice_option_selected else R.drawable.bg_practice_option
         )
         item.tvLetter.setBackgroundResource(
-            if (selected && !isCorrect) R.drawable.bg_practice_letter_selected else R.drawable.bg_practice_letter_default
+            if (selected) R.drawable.bg_practice_letter_selected else R.drawable.bg_practice_letter_default
         )
         item.tvLetter.setTextColor(
-            getColor(
-                when {
-                    isCorrect -> R.color.practice_correct
-                    selected -> R.color.white
-                    else -> R.color.practice_text_secondary
-                }
-            )
+            getColor(if (selected) R.color.white else R.color.practice_text_secondary)
         )
-        item.ivCheck.isVisible = selected || isCorrect
-        item.tvOptionLabel.isVisible = isCorrect
-        if (isCorrect) {
-            item.tvOptionLabel.text = getString(R.string.practice_correct_label)
-            item.tvOptionLabel.setTextColor(getColor(R.color.practice_correct))
-        }
+        item.ivCheck.isVisible = selected
+        item.tvOptionLabel.isVisible = false
         item.root.setOnClickListener {
             PracticeSession.setAnswer(question.number, index)
             persistDraft()
