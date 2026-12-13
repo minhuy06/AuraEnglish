@@ -2,26 +2,55 @@ package com.example.auraenglish.auth.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import com.example.auraenglish.R
-import com.example.auraenglish.admin.ui.AdminCourseManageActivity
+import com.example.auraenglish.auth.AuthContract
 import com.example.auraenglish.auth.data.AuthAccountData
+import com.example.auraenglish.auth.utils.AuthNavigator
 import com.example.auraenglish.auth.utils.applyAuthInsets
 import com.example.auraenglish.auth.utils.bind
 import com.example.auraenglish.auth.utils.clearErrorWhenTyping
 import com.example.auraenglish.auth.utils.inputValue
 import com.example.auraenglish.auth.utils.showValidationError
 import com.example.auraenglish.auth.validator.AuthFormValidator
-import com.example.auraenglish.auth.validator.AuthValidationError
-import com.example.auraenglish.core.session.SessionManager
-import com.example.auraenglish.dashboard.ui.DashboardHomeActivity
+import com.example.auraenglish.auth.viewmodel.AuthViewModel
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityAuthLoginBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 
+@Suppress("DEPRECATION")
 class LoginActivity : AppCompatActivity() {
     private lateinit var binding: ActivityAuthLoginBinding
+    private val viewModel: AuthViewModel by viewModels()
+
+    private val googleSignInLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        try {
+            val account = task.getResult(ApiException::class.java)
+            val idToken = account.idToken
+            if (idToken.isNullOrBlank()) {
+                Log.w(TAG, "Google Sign-In không trả về ID Token. Kiểm tra cấu hình OAuth Web Client trên Firebase.")
+                showToast("Đăng nhập Google không thành công. Vui lòng thử lại.")
+            } else {
+                viewModel.loginWithGoogle(idToken)
+            }
+        } catch (e: ApiException) {
+            if (e.statusCode != 12501) { // 12501 = người dùng tự bấm hủy chọn tài khoản
+                Log.w(TAG, "Google Sign-In thất bại với mã lỗi ${e.statusCode}", e)
+                showToast("Đăng nhập Google thất bại (mã ${e.statusCode}).")
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +61,7 @@ class LoginActivity : AppCompatActivity() {
         binding.authHeader.bind(this, "A", R.string.auth_login_title, R.string.auth_login_subtitle)
         setupInputs()
         setupActions()
+        observeViewModel()
     }
 
     private fun setupInputs() = with(binding) {
@@ -41,7 +71,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun setupActions() = with(binding) {
         btnLogin.setOnClickDebounced { submitLogin() }
-        btnGoogle.setOnClickDebounced { showToast(getString(R.string.auth_google_demo)) }
+        btnGoogle.setOnClickDebounced { launchGoogleSignIn() }
         tvForgotPassword.setOnClickListener {
             startActivity(Intent(this@LoginActivity, ForgotPasswordActivity::class.java))
         }
@@ -50,6 +80,24 @@ class LoginActivity : AppCompatActivity() {
         }
         tvAdminQuickFill.setOnClickListener { fillAdminAccount() }
         layoutAdminHint.setOnClickListener { fillAdminAccount() }
+    }
+
+    private fun launchGoogleSignIn() {
+        val webClientIdRes = resources.getIdentifier("default_web_client_id", "string", packageName)
+        if (webClientIdRes == 0) {
+            Log.w(TAG, "Thiếu default_web_client_id trong google-services.json (cần thêm SHA-1 và bật Google Sign-In trên Firebase).")
+            showToast("Đăng nhập Google hiện chưa khả dụng. Vui lòng thử lại sau.")
+            return
+        }
+        val webClientId = getString(webClientIdRes)
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(webClientId)
+            .requestEmail()
+            .build()
+        val client = GoogleSignIn.getClient(this, gso)
+        client.signOut().addOnCompleteListener {
+            googleSignInLauncher.launch(client.signInIntent)
+        }
     }
 
     private fun fillAdminAccount() = with(binding) {
@@ -64,29 +112,26 @@ class LoginActivity : AppCompatActivity() {
         val email = edtLoginEmail.inputValue().trim()
         val password = edtLoginPassword.inputValue().trim()
 
+        // Seed & đăng nhập tài khoản Admin mặc định trên Firebase Auth + Firestore
         if (AuthAccountData.isAdmin(email, password)) {
-            SessionManager(this@LoginActivity).saveSession(
-                uid = "admin_local",
-                username = "Admin",
-                email = email,
-                role = SessionManager.ROLE_ADMIN
-            )
-            showToast(getString(R.string.auth_admin_login_success))
-            startActivity(
-                Intent(this@LoginActivity, AdminCourseManageActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            )
+            viewModel.loginDefaultAdmin()
             return@with
         }
 
         if (AuthAccountData.isAdminEmail(email)) {
             tilLoginEmail.error = null
-            if (password.isBlank()) {
-                tilLoginPassword.showValidationError(AuthValidationError.PASSWORD_REQUIRED)
+            val passwordError = AuthFormValidator.validateRequiredPassword(password)
+            tilLoginPassword.showValidationError(passwordError)
+            if (passwordError != null) {
+                edtLoginPassword.requestFocus()
             } else {
-                tilLoginPassword.error = getString(R.string.auth_admin_wrong_password)
+                val resolvedAdminEmail = if (email.contains("@")) {
+                    email
+                } else {
+                    AuthAccountData.ADMIN_ACCOUNT.email
+                }
+                viewModel.login(resolvedAdminEmail, password)
             }
-            edtLoginPassword.requestFocus()
             return@with
         }
 
@@ -97,12 +142,47 @@ class LoginActivity : AppCompatActivity() {
         when {
             emailError != null -> edtLoginEmail.requestFocus()
             passwordError != null -> edtLoginPassword.requestFocus()
-            else -> {
+            else -> viewModel.login(email, password)
+        }
+    }
+
+    private fun observeViewModel() {
+        viewModel.loginState.observe(this) { state ->
+            when (state) {
+                is UiState.Loading -> {
+                    binding.btnLogin.isEnabled = false
+                    binding.btnGoogle.isEnabled = false
+                }
+                is UiState.Success -> {
+                    binding.btnLogin.isEnabled = true
+                    binding.btnGoogle.isEnabled = true
+                    AuthNavigator.navigateAfterAuth(this, state.data)
+                }
+                is UiState.Error -> {
+                    binding.btnLogin.isEnabled = true
+                    binding.btnGoogle.isEnabled = true
+                    showToast(state.message)
+                }
+                UiState.Idle -> {
+                    binding.btnLogin.isEnabled = true
+                    binding.btnGoogle.isEnabled = true
+                }
+            }
+        }
+
+        viewModel.unverifiedEmailEvent.observe(this) { unverifiedEmail ->
+            if (!unverifiedEmail.isNullOrBlank()) {
+                viewModel.consumeUnverifiedEmailEvent()
+                showToast("Tài khoản chưa xác minh email. Vui lòng kiểm tra hộp thư.")
                 startActivity(
-                    Intent(this@LoginActivity, DashboardHomeActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    Intent(this, VerifyEmailActivity::class.java)
+                        .putExtra(AuthContract.EXTRA_EMAIL, unverifiedEmail)
                 )
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "LoginActivity"
     }
 }
