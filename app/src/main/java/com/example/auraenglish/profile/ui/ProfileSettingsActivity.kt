@@ -5,11 +5,13 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.bumptech.glide.Glide
 import com.example.auraenglish.R
 import com.example.auraenglish.auth.utils.AuthNavigator
+import com.example.auraenglish.core.model.UiState
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.dashboard.ui.DashboardCategoryActivity
 import com.example.auraenglish.dashboard.ui.DashboardStoreActivity
 import com.example.auraenglish.databinding.ActivityProfileSettingsBinding
@@ -28,6 +30,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityProfileSettingsBinding
     private val viewModel: ProfileViewModel by viewModels()
+    private var isBindingGoalConfig: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,7 +45,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshFromStore()
+        viewModel.loadProfileFromFirebase()
     }
 
     private fun setupViews() = with(binding) {
@@ -61,6 +64,12 @@ class ProfileSettingsActivity : AppCompatActivity() {
         viewModel.goalConfig.observe(this) { config ->
             bindGoalConfig(config)
         }
+        viewModel.loadState.observe(this) { state ->
+            if (state is UiState.Error) {
+                showToast(state.message)
+                viewModel.resetLoadState()
+            }
+        }
     }
 
     private fun bindProfileData(profile: UserProfileUiModel) = with(binding) {
@@ -70,9 +79,12 @@ class ProfileSettingsActivity : AppCompatActivity() {
         tvProfileEmail.text = profile.email
         tvProfileStreakXp.text = profile.streakXpSummary
 
-        val uriStr = profile.avatarUriString
-        if (!uriStr.isNullOrBlank()) {
-            imgAvatarPhoto.setImageURI(uriStr.toUri())
+        val avatarSource = profile.avatarUriString
+        if (!avatarSource.isNullOrBlank()) {
+            Glide.with(this@ProfileSettingsActivity)
+                .load(avatarSource)
+                .circleCrop()
+                .into(imgAvatarPhoto)
             imgAvatarPhoto.visible()
         } else {
             imgAvatarPhoto.gone()
@@ -81,9 +93,11 @@ class ProfileSettingsActivity : AppCompatActivity() {
 
     private fun bindGoalConfig(config: LearningGoalConfigUiModel) = with(binding) {
         tvGoalRowSub.text = config.toSummarySubtitle()
+        isBindingGoalConfig = true
         if (swAutoPronounce.isChecked != config.autoPronounceFlashcard) {
             swAutoPronounce.isChecked = config.autoPronounceFlashcard
         }
+        isBindingGoalConfig = false
     }
 
     private fun setupListeners() = with(binding) {
@@ -119,11 +133,14 @@ class ProfileSettingsActivity : AppCompatActivity() {
         }
 
         swAutoPronounce.setOnCheckedChangeListener { _, isChecked ->
-            viewModel.setAutoPronounce(isChecked)
+            if (!isBindingGoalConfig) {
+                viewModel.setAutoPronounce(isChecked)
+            }
         }
 
         cardLogout.setOnClickDebounced {
             ProfileLogoutDialogHelper.showLogoutConfirmDialog(this@ProfileSettingsActivity) {
+                viewModel.logout(SessionManager(this@ProfileSettingsActivity))
                 showToast(R.string.profile_toast_logged_out)
                 AuthNavigator.logoutAndNavigateToWelcome(this@ProfileSettingsActivity)
             }

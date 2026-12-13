@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -21,17 +22,23 @@ import com.example.auraenglish.dashboard.data.DashboardSampleData
 import com.example.auraenglish.databinding.ActivityDashboardCategoryBinding
 import com.example.auraenglish.grammar.ui.GrammarQuizActivity
 import com.example.auraenglish.listening.adapter.ListeningExamAdapter
-import com.example.auraenglish.listening.data.ListeningSampleData
+import com.example.auraenglish.listening.data.ListeningExam
+import com.example.auraenglish.listening.data.ListeningFirestoreRepository
+import com.example.auraenglish.listening.data.ListeningSession
 import com.example.auraenglish.listening.ui.ListeningExamListActivity
 import com.example.auraenglish.listening.ui.ListeningQuestionActivity
 import com.example.auraenglish.practice.adapter.PracticeExamAdapter
-import com.example.auraenglish.practice.data.ExamStatus
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.practice.data.PracticeExam
-import com.example.auraenglish.practice.data.PracticeSampleData
+import com.example.auraenglish.practice.data.PracticeFirestoreRepository
+import com.example.auraenglish.practice.data.PracticeSession
+import com.google.firebase.firestore.ListenerRegistration
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
-import com.example.auraenglish.practice.ui.PracticeExamOverviewActivity
 import com.example.auraenglish.vocab.ui.FlashcardStudyActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 // Danh mục: khóa học + đề practice + luyện nghe
 class DashboardCategoryActivity : AppCompatActivity() {
@@ -45,6 +52,15 @@ class DashboardCategoryActivity : AppCompatActivity() {
     private lateinit var examAdapter: PracticeExamAdapter
     private lateinit var listenAdapter: ListeningExamAdapter
     private lateinit var examHeaderAdapter: DashboardSectionAdapter
+    private lateinit var listenHeaderAdapter: DashboardSectionAdapter
+    private lateinit var listAdapter: ConcatAdapter
+    private val practiceRepository = PracticeFirestoreRepository()
+    private val listeningRepository = ListeningFirestoreRepository()
+    private var practiceExams: List<PracticeExam> = emptyList()
+    private var practiceLoaded = false
+    private var practiceListener: ListenerRegistration? = null
+    private var listeningExams: List<ListeningExam> = emptyList()
+    private var listeningListener: ListenerRegistration? = null
     private var filter = CourseFilter.ALL
     private var query = ""
 
@@ -87,16 +103,35 @@ class DashboardCategoryActivity : AppCompatActivity() {
             }
         }
         examHeaderAdapter = DashboardSectionAdapter()
+        listenHeaderAdapter = DashboardSectionAdapter()
         examAdapter = PracticeExamAdapter { exam -> openExam(exam) }
         listenAdapter = ListeningExamAdapter { exam ->
-            startActivity(
-                Intent(this, ListeningQuestionActivity::class.java)
-                    .putExtra(ListeningSampleData.EXTRA_EXAM_ID, exam.id)
-            )
+            lifecycleScope.launch {
+                val result = listeningRepository.loadExam(exam.id)
+                result.onSuccess {
+                    startActivity(
+                        Intent(this@DashboardCategoryActivity, ListeningQuestionActivity::class.java)
+                            .putExtra(ListeningSession.EXTRA_EXAM_ID, exam.id)
+                    )
+                }.onFailure { err ->
+                    Toast.makeText(
+                        this@DashboardCategoryActivity,
+                        err.message ?: "Không mở được bài nghe",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         }
 
+        listAdapter = ConcatAdapter(
+            courseAdapter,
+            examHeaderAdapter,
+            examAdapter,
+            listenHeaderAdapter,
+            listenAdapter
+        )
         binding.courseList.layoutManager = LinearLayoutManager(this)
-        binding.courseList.setHasFixedSize(true)
+        binding.courseList.adapter = listAdapter
 
         PracticeNavHelper.bind(this, binding.bottomNavInclude, PracticeTab.PRACTICE)
 
@@ -122,7 +157,30 @@ class DashboardCategoryActivity : AppCompatActivity() {
 
         val initialChip = chips.firstOrNull { it.second == filter }?.first ?: binding.chipAll
         selectChip(initialChip, chips.map { it.first })
+        observePracticeExams()
+        observeListeningExams()
         refresh(animate = false)
+    }
+
+    private fun observePracticeExams() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        practiceListener = practiceRepository.observePracticeExams(
+            uid = uid,
+            onUpdate = { exams ->
+                practiceLoaded = true
+                practiceExams = exams
+                if (filter == CourseFilter.ALL || filter == CourseFilter.EXAM) {
+                    refresh(animate = false)
+                }
+            },
+            onError = { error ->
+                Toast.makeText(
+                    this,
+                    error.message ?: "Không tải được đề miễn phí",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        )
     }
 
     override fun onResume() {
@@ -133,26 +191,44 @@ class DashboardCategoryActivity : AppCompatActivity() {
     }
 
     private fun openExam(exam: PracticeExam) {
-        PracticeSampleData.currentExamId = exam.id
+        PracticeSession.currentExamId = exam.id
         startActivity(
-            Intent(this, PracticeExamOverviewActivity::class.java)
-                .putExtra(PracticeSampleData.EXTRA_EXAM_ID, exam.id)
+            Intent(this, com.example.auraenglish.practice.ui.PracticeSubExamListActivity::class.java)
+                .putExtra(PracticeSession.EXTRA_SET_ID, exam.id)
+                .putExtra(PracticeSession.EXTRA_EXAM_ID, exam.id)
+                .putExtra(
+                    com.example.auraenglish.practice.ui.PracticeSubExamListActivity.EXTRA_SET_TITLE,
+                    exam.title
+                )
+        )
+    }
+
+    private fun observeListeningExams() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        listeningListener = listeningRepository.observeListeningExams(
+            uid = uid,
+            onUpdate = { exams ->
+                listeningExams = exams
+                if (filter == CourseFilter.LISTEN || filter == CourseFilter.ALL) {
+                    refresh(animate = false)
+                }
+            },
+            onError = { }
         )
     }
 
     private fun filteredExams(): List<PracticeExam> {
-        return PracticeSampleData.filteredExams(ExamStatus.ALL).filter { exam ->
+        val source = if (practiceLoaded) practiceExams else emptyList()
+        return source.filter { exam ->
             if (query.isBlank()) true
             else {
                 val q = query.lowercase()
-                exam.title.lowercase().contains(q) ||
-                    exam.index.lowercase().contains(q) ||
-                    exam.meta.lowercase().contains(q)
+                exam.title.lowercase().contains(q) || exam.meta.lowercase().contains(q)
             }
         }
     }
 
-    private fun filteredListen() = ListeningSampleData.exams.filter { exam ->
+    private fun filteredListen() = listeningExams.filter { exam ->
         if (query.isBlank()) true
         else {
             val q = query.lowercase()
@@ -161,49 +237,40 @@ class DashboardCategoryActivity : AppCompatActivity() {
     }
 
     private fun refresh(animate: Boolean) {
-        var itemCount = 0
-        when (filter) {
-            CourseFilter.EXAM -> {
-                binding.etSearch.hint = getString(R.string.practice_search_hint_exam)
-                examHeaderAdapter.setTitle("")
-                val exams = filteredExams()
-                examAdapter.submitList(exams)
-                binding.courseList.adapter = examAdapter
-                itemCount = exams.size
-            }
-            CourseFilter.LISTEN -> {
-                binding.etSearch.hint = getString(R.string.listen_title)
-                ListeningSampleData.exams.forEach { ListeningSampleData.refreshProgress(it) }
-                val items = filteredListen()
-                listenAdapter.submitList(items.toList())
-                binding.courseList.adapter = listenAdapter
-                itemCount = items.size
-            }
-            CourseFilter.ALL -> {
-                binding.etSearch.hint = getString(R.string.dash_search_all)
-                val courses = DashboardSampleData.filteredCourses(CourseFilter.ALL, query)
-                val exams = filteredExams()
-                courseAdapter.submitList(courses)
-                examHeaderAdapter.setTitle(
-                    if (exams.isEmpty()) "" else getString(R.string.dash_section_exams)
-                )
-                examAdapter.submitList(exams)
-                binding.courseList.adapter = ConcatAdapter(
-                    courseAdapter,
-                    examHeaderAdapter,
-                    examAdapter
-                )
-                itemCount = courses.size + exams.size
-            }
-            else -> {
-                binding.etSearch.hint = getString(R.string.dash_search_courses)
-                examHeaderAdapter.setTitle("")
-                val courses = DashboardSampleData.filteredCourses(filter, query)
-                courseAdapter.submitList(courses)
-                binding.courseList.adapter = courseAdapter
-                itemCount = courses.size
-            }
+        val showCourses = filter != CourseFilter.EXAM && filter != CourseFilter.LISTEN
+        val showExams = filter == CourseFilter.ALL || filter == CourseFilter.EXAM
+        val showListen = filter == CourseFilter.ALL || filter == CourseFilter.LISTEN
+
+        val courses = if (showCourses) {
+            DashboardSampleData.filteredCourses(filter, query)
+        } else {
+            emptyList()
         }
+        val exams = if (showExams) filteredExams() else emptyList()
+        val lessons = if (showListen) {
+            filteredListen()
+        } else {
+            emptyList()
+        }
+
+        binding.etSearch.hint = when (filter) {
+            CourseFilter.EXAM -> getString(R.string.practice_search_hint_exam)
+            CourseFilter.LISTEN -> getString(R.string.listen_title)
+            CourseFilter.ALL -> getString(R.string.dash_search_all)
+            else -> getString(R.string.dash_search_courses)
+        }
+
+        courseAdapter.submitList(courses.toList())
+        examHeaderAdapter.setTitle(
+            if (exams.isEmpty() || filter == CourseFilter.EXAM) "" else getString(R.string.dash_section_exams)
+        )
+        examAdapter.submitList(exams.toList())
+        listenHeaderAdapter.setTitle(
+            if (lessons.isEmpty() || filter == CourseFilter.LISTEN) "" else getString(R.string.dash_section_listen)
+        )
+        listenAdapter.submitList(lessons.toList())
+
+        val itemCount = courses.size + exams.size + lessons.size
 
         val empty = itemCount == 0
         binding.emptyState.isVisible = empty
@@ -225,6 +292,12 @@ class DashboardCategoryActivity : AppCompatActivity() {
                 .setInterpolator(DecelerateInterpolator())
                 .start()
         }
+    }
+
+    override fun onDestroy() {
+        practiceListener?.remove()
+        listeningListener?.remove()
+        super.onDestroy()
     }
 
     private fun selectChip(selected: TextView, all: List<TextView>) {

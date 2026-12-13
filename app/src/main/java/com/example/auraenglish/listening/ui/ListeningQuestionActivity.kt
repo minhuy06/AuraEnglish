@@ -15,16 +15,22 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.media.ExamMediaHelper
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityListeningQuestionBinding
 import com.example.auraenglish.listening.data.ListeningExam
+import com.example.auraenglish.listening.data.ListeningFirestoreRepository
 import com.example.auraenglish.listening.data.ListeningQuestion
-import com.example.auraenglish.listening.data.ListeningSampleData
+import com.example.auraenglish.listening.data.ListeningSession
 import com.example.auraenglish.practice.helper.PracticeConfirmHelper
+import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-// Làm từng câu nghe: play/seek + dictation + check từ
+// Làm từng câu nghe: play URL/raw + dictation + check từ
 class ListeningQuestionActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityListeningQuestionBinding
@@ -32,6 +38,8 @@ class ListeningQuestionActivity : AppCompatActivity() {
     private var questionIndex = 0
     private var player: MediaPlayer? = null
     private var userSeeking = false
+    private val revealedIndexes = mutableSetOf<Int>()
+    private val repository = ListeningFirestoreRepository()
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -61,9 +69,15 @@ class ListeningQuestionActivity : AppCompatActivity() {
             insets
         }
 
-        val examId = intent.getStringExtra(ListeningSampleData.EXTRA_EXAM_ID).orEmpty()
-        exam = ListeningSampleData.examById(examId)
-        questionIndex = intent.getIntExtra(ListeningSampleData.EXTRA_QUESTION, 0)
+        val examId = intent.getStringExtra(ListeningSession.EXTRA_EXAM_ID).orEmpty()
+        val loaded = ListeningSession.examById(examId) ?: ListeningSession.currentExam
+        if (loaded == null || loaded.questions.isEmpty()) {
+            Toast.makeText(this, "Không có bài nghe", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        exam = loaded
+        questionIndex = intent.getIntExtra(ListeningSession.EXTRA_QUESTION, 0)
             .coerceIn(0, exam.questions.lastIndex)
 
         binding.tvExamTitle.text = exam.title
@@ -73,6 +87,7 @@ class ListeningQuestionActivity : AppCompatActivity() {
         binding.btnClose.setOnClickListener { confirmLeave() }
         binding.btnPlay.setOnClickListener { togglePlay() }
         binding.btnSubmit.setOnClickListener { submitCurrent() }
+        binding.btnRevealAnswer.setOnClickListener { revealAnswer() }
         binding.btnPrev.setOnClickListener { moveQuestion(-1) }
         binding.btnNext.setOnClickListener { moveQuestion(1) }
 
@@ -110,7 +125,11 @@ class ListeningQuestionActivity : AppCompatActivity() {
     }
 
     private fun confirmLeave() {
-        PracticeConfirmHelper.showExitExam(this) { finish() }
+        PracticeConfirmHelper.showExitExam(this) {
+            persistAttemptIfDone {
+                finish()
+            }
+        }
     }
 
     private fun current(): ListeningQuestion = exam.questions[questionIndex]
@@ -133,18 +152,36 @@ class ListeningQuestionActivity : AppCompatActivity() {
             if (q.submitted) R.string.listen_resubmit else R.string.listen_submit
         )
         renderWordResult(q)
-        preparePlayer(q.audioRes)
+        renderReveal(q)
+        preparePlayer(q)
+    }
+
+    private fun revealAnswer() {
+        revealedIndexes.add(questionIndex)
+        renderReveal(current())
+    }
+
+    private fun renderReveal(q: ListeningQuestion) {
+        val revealed = questionIndex in revealedIndexes
+        binding.btnRevealAnswer.isVisible = !revealed
+        binding.tvRevealAnswer.isVisible = revealed
+        if (revealed) {
+            binding.tvRevealAnswer.text = getString(R.string.listen_answer_label) + ": " + q.answerText
+            binding.tvBlankPattern.text = q.answerText
+            binding.tvBlankPattern.setTextColor(getColor(R.color.listen_correct))
+        }
     }
 
     private fun renderWordResult(q: ListeningQuestion) {
         if (!q.submitted || q.wordResults.isEmpty()) {
-            binding.tvBlankPattern.text = q.blankPattern
-            binding.tvBlankPattern.setTextColor(getColor(R.color.listen_blank))
+            if (questionIndex !in revealedIndexes) {
+                binding.tvBlankPattern.text = q.blankPattern
+                binding.tvBlankPattern.setTextColor(getColor(R.color.listen_blank))
+            }
             binding.tvResultLabel.isVisible = false
             binding.tvWordResult.isVisible = false
             return
         }
-        // Đúng → hiện chữ xanh; sai → hiện *** đỏ
         val green = getColor(R.color.listen_correct)
         val red = getColor(R.color.listen_wrong)
         val sb = SpannableStringBuilder()
@@ -187,57 +224,105 @@ class ListeningQuestionActivity : AppCompatActivity() {
             return
         }
         q.userAnswer = input
-        q.wordResults = ListeningSampleData.checkAnswer(q, input)
+        q.wordResults = ListeningSession.checkAnswer(q, input)
         q.submitted = true
-        ListeningSampleData.refreshProgress(exam)
+        ListeningSession.refreshProgress(exam)
         binding.btnSubmit.text = getString(R.string.listen_resubmit)
         renderWordResult(q)
+        if (exam.answeredCount >= exam.questions.size) {
+            persistAttemptIfDone()
+        }
+    }
+
+    private fun persistAttemptIfDone(onComplete: (() -> Unit)? = null) {
+        ListeningSession.refreshProgress(exam)
+        if (exam.answeredCount <= 0) {
+            onComplete?.invoke()
+            return
+        }
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        lifecycleScope.launch {
+            runCatching {
+                repository.saveListeningAttempt(
+                    uid = uid,
+                    examId = exam.id,
+                    examTitle = exam.title,
+                    correctCount = exam.correctCount,
+                    totalCount = exam.questions.size
+                )
+            }
+            onComplete?.invoke()
+        }
     }
 
     private fun moveQuestion(delta: Int) {
         val next = questionIndex + delta
         if (next !in exam.questions.indices) return
-        // Lưu draft khi chuyển câu
         current().userAnswer = binding.etAnswer.text?.toString().orEmpty()
         showQuestion(next)
     }
 
-    private fun preparePlayer(audioRes: Int) {
+    private fun preparePlayer(q: ListeningQuestion) {
         handler.removeCallbacks(tick)
         releasePlayer()
-        try {
-            player = MediaPlayer.create(this, audioRes)?.also { p ->
-                p.setOnCompletionListener {
-                    binding.btnPlay.setImageResource(R.drawable.ic_listen_play)
-                    binding.seekBar.progress = 1000
-                    binding.tvTime.text = getString(
-                        R.string.listen_time_fmt,
-                        formatMs(p.duration),
-                        formatMs(p.duration)
-                    )
-                }
-                binding.seekBar.progress = 0
-                binding.tvTime.text = getString(
-                    R.string.listen_time_fmt,
-                    formatMs(0),
-                    formatMs(p.duration)
+        when {
+            q.audioUrl.isNotBlank() -> {
+                player = ExamMediaHelper.preparePlayer(
+                    context = this,
+                    raw = q.audioUrl,
+                    onReady = { p -> onPlayerReady(p) },
+                    onError = {
+                        Toast.makeText(this, "Không phát được audio", Toast.LENGTH_SHORT).show()
+                    }
                 )
-                binding.btnPlay.setImageResource(R.drawable.ic_listen_play)
-                handler.post(tick)
             }
-        } catch (_: Exception) {
-            Toast.makeText(this, "Không phát được audio mẫu", Toast.LENGTH_SHORT).show()
+            q.audioRes != 0 -> {
+                try {
+                    player = MediaPlayer.create(this, q.audioRes)?.also { onPlayerReady(it) }
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Không phát được audio", Toast.LENGTH_SHORT).show()
+                }
+            }
+            else -> {
+                binding.seekBar.progress = 0
+                binding.tvTime.text = getString(R.string.listen_time_fmt, "0:00", "0:00")
+                Toast.makeText(this, "Câu này chưa có audio", Toast.LENGTH_SHORT).show()
+            }
         }
+    }
+
+    private fun onPlayerReady(p: MediaPlayer) {
+        p.setOnCompletionListener {
+            binding.btnPlay.setImageResource(R.drawable.ic_listen_play)
+            binding.seekBar.progress = 1000
+            binding.tvTime.text = getString(
+                R.string.listen_time_fmt,
+                formatMs(p.duration),
+                formatMs(p.duration)
+            )
+        }
+        binding.seekBar.progress = 0
+        binding.tvTime.text = getString(
+            R.string.listen_time_fmt,
+            formatMs(0),
+            formatMs(p.duration)
+        )
+        binding.btnPlay.setImageResource(R.drawable.ic_listen_play)
+        handler.post(tick)
     }
 
     private fun togglePlay() {
         val p = player ?: return
-        if (p.isPlaying) {
-            p.pause()
-            binding.btnPlay.setImageResource(R.drawable.ic_listen_play)
-        } else {
-            p.start()
-            binding.btnPlay.setImageResource(R.drawable.ic_listen_pause)
+        try {
+            if (p.isPlaying) {
+                p.pause()
+                binding.btnPlay.setImageResource(R.drawable.ic_listen_play)
+            } else {
+                p.start()
+                binding.btnPlay.setImageResource(R.drawable.ic_listen_pause)
+            }
+        } catch (_: Exception) {
+            Toast.makeText(this, "Audio chưa sẵn sàng", Toast.LENGTH_SHORT).show()
         }
     }
 

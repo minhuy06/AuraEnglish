@@ -1,5 +1,6 @@
 package com.example.auraenglish.admin.ui
 
+import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.widget.TextView
@@ -59,7 +60,8 @@ class AdminCourseManageActivity : AppCompatActivity() {
         courseAdapter = AdminCourseAdapter(
             onPrimaryAction = { course -> handlePrimaryAction(course) },
             onEditClick = { course -> openEditDialog(course) },
-            onDangerAction = { course -> handleDangerAction(course) }
+            onDangerAction = { course -> handleDangerAction(course) },
+            onDeleteClick = { course -> confirmDelete(course) }
         )
 
         rvAdminCourses.apply {
@@ -113,18 +115,27 @@ class AdminCourseManageActivity : AppCompatActivity() {
         btnAddNewCourse.setOnClickDebounced {
             AdminCourseDialogHelper.showCourseDialog(this@AdminCourseManageActivity) { title, skill, cefr, meta ->
                 viewModel.addCourse(title, skill, cefr, meta)
-                showToast(getString(R.string.admin_toast_course_created, title))
+            }
+        }
+
+        viewModel.toast.observe(this@AdminCourseManageActivity) { message ->
+            if (!message.isNullOrBlank()) {
+                showToast(message)
+                viewModel.clearToast()
             }
         }
     }
 
     private fun handlePrimaryAction(course: AdminCourseUiModel) {
-        if (!course.isPublished) {
-            viewModel.setPublished(course.id, true)
-            showToast(getString(R.string.admin_toast_course_published, course.title))
-        } else {
-            showToast("${course.title} (${course.skill.label})")
+        if (course.skill == AdminCourseSkill.LISTEN) {
+            startActivity(
+                Intent(this, AdminCourseTopicActivity::class.java)
+                    .putExtra(AdminCourseTopicActivity.EXTRA_COURSE_ID, course.id)
+                    .putExtra(AdminCourseTopicActivity.EXTRA_COURSE_TITLE, course.title)
+            )
+            return
         }
+        showToast("${course.title} (${course.skill.label})")
     }
 
     private fun openEditDialog(course: AdminCourseUiModel) {
@@ -139,16 +150,26 @@ class AdminCourseManageActivity : AppCompatActivity() {
             viewModel.setPublished(course.id, false)
             showToast(getString(R.string.admin_toast_course_hidden, course.title))
         } else {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.admin_course_action_delete)
-                .setMessage(getString(R.string.popup_delete_message, course.title))
-                .setNegativeButton(R.string.admin_btn_cancel_course, null)
-                .setPositiveButton(R.string.admin_course_action_delete) { dialog, _ ->
-                    dialog.dismiss()
-                    viewModel.deleteCourse(course.id)
-                    showToast(getString(R.string.admin_toast_course_deleted, course.title))
-                }
-                .show()
+            viewModel.setPublished(course.id, true)
+            val message = if (course.skill == AdminCourseSkill.LISTEN) {
+                "Đã xuất bản. Học viên thấy các bài nghe đã có câu."
+            } else {
+                getString(R.string.admin_toast_course_published, course.title)
+            }
+            showToast(message)
         }
+    }
+
+    private fun confirmDelete(course: AdminCourseUiModel) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.admin_course_action_delete)
+            .setMessage(getString(R.string.popup_delete_message, course.title))
+            .setNegativeButton(R.string.admin_btn_cancel_course, null)
+            .setPositiveButton(R.string.admin_course_action_delete) { dialog, _ ->
+                dialog.dismiss()
+                viewModel.deleteCourse(course.id)
+                showToast(getString(R.string.admin_toast_course_deleted, course.title))
+            }
+            .show()
     }
 }

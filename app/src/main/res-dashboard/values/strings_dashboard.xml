@@ -42,6 +42,7 @@
     <string name="dash_search_courses">Tìm kiếm bài học, chủ đề…</string>
     <string name="dash_search_all">Tìm khóa học hoặc đề thi…</string>
     <string name="dash_section_exams">Luyện đề</string>
+    <string name="dash_section_listen">Luyện nghe</string>
     <string name="dash_filter_all">Tất cả</string>
     <string name="dash_filter_vocab">Từ vựng</string>
     <string name="dash_filter_grammar">Ngữ pháp</string>
@@ -56,6 +57,7 @@
     <string name="dash_store_all">Tất cả</string>
     <string name="dash_store_owned">Đã mua</string>
     <string name="dash_store_not_owned">Chưa mua</string>
+    <string name="dash_store_empty">Chưa có bộ đề đang bán</string>
     <string name="dash_buy">Mua</string>
     <string name="dash_practice_cta">Vào luyện</string>
     <string name="dash_price_fmt">%1$sđ</string>
