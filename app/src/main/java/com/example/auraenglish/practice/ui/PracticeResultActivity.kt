@@ -21,6 +21,9 @@ import com.example.auraenglish.practice.data.PracticeFirestoreRepository
 import com.example.auraenglish.practice.data.PracticePart
 import com.example.auraenglish.practice.data.PracticeResultSummary
 import com.example.auraenglish.practice.data.PracticeSession
+import com.example.auraenglish.ranking.data.ScoreRepository
+import com.example.auraenglish.ranking.data.ScoreRules
+import com.example.auraenglish.ranking.data.ScoreSource
 import kotlinx.coroutines.launch
 
 // Màn kết quả đề — chấm từ PracticeSession + lưu exam_attempts (kèm đáp án từng câu)
@@ -29,6 +32,7 @@ class PracticeResultActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPracticeResultBinding
     private var exam: PracticeExam? = null
     private val repository = PracticeFirestoreRepository()
+    private val scoreRepository = ScoreRepository()
     private var submitted = false
     private var attemptId: String = ""
     private var setId: String = ""
@@ -221,6 +225,13 @@ class PracticeResultActivity : AppCompatActivity() {
             )
             saved.onSuccess { result ->
                 attemptId = result.attemptId
+                val ref = if (resolvedSub.isBlank()) resolvedSet else "$resolvedSet:$resolvedSub"
+                scoreRepository.awardPoints(
+                    uid = uid,
+                    source = ScoreSource.TOEIC,
+                    refId = ref,
+                    points = ScoreRules.TOEIC_EXAM
+                )
             }
             saved.onFailure {
                 Toast.makeText(

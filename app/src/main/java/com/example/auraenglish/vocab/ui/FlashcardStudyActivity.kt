@@ -5,14 +5,21 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityFlashcardStudyBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
 import com.example.auraenglish.practice.utils.visibleIf
+import com.example.auraenglish.ranking.data.ScoreRepository
+import com.example.auraenglish.ranking.data.ScoreRules
+import com.example.auraenglish.ranking.data.ScoreSource
 import com.example.auraenglish.vocab.data.VocabSessionStore
 import com.example.auraenglish.vocab.data.VocabWordUiModel
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.launch
 
 class FlashcardStudyActivity : AppCompatActivity() {
 
@@ -119,6 +126,15 @@ class FlashcardStudyActivity : AppCompatActivity() {
     }
 
     private fun showCompletedDialog() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        lifecycleScope.launch {
+            ScoreRepository().awardPoints(
+                uid = uid,
+                source = ScoreSource.VOCAB,
+                refId = topicId.ifBlank { "vocab_default" },
+                points = ScoreRules.VOCAB_LESSON
+            )
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.vocab_flashcard_completed_title)
             .setMessage(R.string.vocab_flashcard_completed_msg)

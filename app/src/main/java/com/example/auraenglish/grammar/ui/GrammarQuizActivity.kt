@@ -10,13 +10,20 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityGrammarQuizBinding
 import com.example.auraenglish.grammar.data.GrammarSessionStore
 import com.example.auraenglish.grammar.viewmodel.GrammarQuizUiState
 import com.example.auraenglish.grammar.viewmodel.GrammarQuizViewModel
 import com.example.auraenglish.practice.helper.PracticeConfirmHelper
 import com.example.auraenglish.practice.utils.setOnClickDebounced
+import com.example.auraenglish.ranking.data.ScoreRepository
+import com.example.auraenglish.ranking.data.ScoreRules
+import com.example.auraenglish.ranking.data.ScoreSource
+import kotlinx.coroutines.launch
 
 class GrammarQuizActivity : AppCompatActivity() {
 
@@ -117,6 +124,16 @@ class GrammarQuizActivity : AppCompatActivity() {
                     activity = this@GrammarQuizActivity,
                     unansweredCount = viewModel.getUnansweredCount()
                 ) {
+                    val uid = FirebaseProvider.currentUid()
+                        ?: SessionManager(this@GrammarQuizActivity).getUid()
+                    lifecycleScope.launch {
+                        ScoreRepository().awardPoints(
+                            uid = uid,
+                            source = ScoreSource.GRAMMAR,
+                            refId = "grammar_de_01",
+                            points = ScoreRules.GRAMMAR_LESSON
+                        )
+                    }
                     startActivity(Intent(this@GrammarQuizActivity, GrammarReviewActivity::class.java))
                     finish()
                 }

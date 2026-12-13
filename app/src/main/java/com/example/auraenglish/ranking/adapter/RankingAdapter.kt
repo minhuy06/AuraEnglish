@@ -1,10 +1,7 @@
 package com.example.auraenglish.ranking.adapter
 
-import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.ViewGroup
-import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -12,6 +9,7 @@ import com.example.auraenglish.R
 import com.example.auraenglish.databinding.ItemRankingRowBinding
 import com.example.auraenglish.ranking.data.RankEntry
 import com.example.auraenglish.ranking.data.RankingData
+import com.example.auraenglish.ranking.helper.RankAvatarHelper
 
 // List hạng 4+ trên BXH
 class RankingAdapter : ListAdapter<RankEntry, RankingAdapter.VH>(Diff) {
@@ -42,8 +40,7 @@ class RankingAdapter : ListAdapter<RankEntry, RankingAdapter.VH>(Diff) {
         fun bind(entry: RankEntry) = with(binding) {
             val context = root.context
             tvRank.text = entry.rank.toString()
-            tvAvatar.text = entry.initials
-            tintAvatar(tvAvatar, entry.avatarColorRes)
+            RankAvatarHelper.bind(tvAvatar, entry, R.color.practice_text_primary)
             // User hiện tại → “(Bạn)” + nền pinned
             tvName.text = if (entry.isCurrentUser) {
                 context.getString(R.string.rank_you_suffix, entry.name)
@@ -54,13 +51,6 @@ class RankingAdapter : ListAdapter<RankEntry, RankingAdapter.VH>(Diff) {
             root.setBackgroundResource(
                 if (entry.isCurrentUser) R.drawable.bg_rank_pinned else R.drawable.bg_rank_row
             )
-        }
-
-        private fun tintAvatar(view: TextView, colorRes: Int) {
-            view.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(ContextCompat.getColor(view.context, colorRes))
-            }
         }
     }
 }
