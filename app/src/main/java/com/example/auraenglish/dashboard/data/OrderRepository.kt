@@ -22,8 +22,8 @@ data class ExamOrder(
 
 /**
  * Đơn mua bộ đề + VietQR.
- * Flow: createPendingOrder → hiện QR → user xác nhận đã CK → markOrderPaid (mở khóa).
- * Production: thay bước xác nhận bằng webhook ngân hàng khớp transferContent.
+ * Flow: createPendingOrder → QR → user báo đã CK (WAITING_CONFIRM, chưa mở khóa)
+ * → markOrderPaid từ webhook/admin mới ghi purchased_exams.
  */
 class OrderRepository {
 
@@ -98,8 +98,8 @@ class OrderRepository {
     }
 
     /**
-     * MVP: học viên xác nhận đã chuyển khoản → PAID + ghi purchased_exams.
-     * Thay bằng webhook SePay/Casso khi triển khai thật.
+     * Học viên báo đã chuyển khoản — chỉ chuyển sang WAITING_CONFIRM.
+     * Không mở khóa bộ đề. Mở khóa chỉ qua [markOrderPaid] (admin / webhook ngân hàng).
      */
     suspend fun confirmUserPaid(uid: String?, orderId: String): Result<ExamOrder> {
         if (uid.isNullOrBlank()) {
@@ -115,15 +115,23 @@ class OrderRepository {
                 return Result.failure(IllegalStateException("Đơn hàng không thuộc tài khoản này"))
             }
             val status = orderSnap.getString("status").orEmpty()
-            if (status == OrderStatus.PAID.name) {
-                return Result.success(mapOrder(orderSnap.id, orderSnap.data.orEmpty()))
+            when (status) {
+                OrderStatus.PAID.name ->
+                    return Result.success(mapOrder(orderSnap.id, orderSnap.data.orEmpty()))
+                OrderStatus.WAITING_CONFIRM.name ->
+                    return Result.success(mapOrder(orderSnap.id, orderSnap.data.orEmpty()))
+                OrderStatus.CANCELLED.name ->
+                    return Result.failure(IllegalStateException("Đơn hàng đã hủy"))
             }
-            markOrderPaidInternal(
-                orderId = orderId,
-                uid = uid,
-                examId = orderSnap.getString("examId").orEmpty(),
-                amount = (orderSnap.getLong("amount") ?: 0L)
-            )
+            val now = Timestamp.now()
+            orderRef.set(
+                mapOf(
+                    "status" to OrderStatus.WAITING_CONFIRM.name,
+                    "userConfirmedAt" to now,
+                    "updatedAt" to now
+                ),
+                SetOptions.merge()
+            ).await()
             val refreshed = orderRef.get().await()
             Result.success(mapOrder(refreshed.id, refreshed.data.orEmpty()))
         } catch (e: Exception) {
@@ -131,6 +139,7 @@ class OrderRepository {
         }
     }
 
+    /** Chỉ gọi từ admin hoặc webhook xác minh giao dịch thật. */
     suspend fun markOrderPaid(orderId: String): Result<Unit> {
         return try {
             val snap = db.collection(FirestoreCollections.ORDERS).document(orderId).get().await()

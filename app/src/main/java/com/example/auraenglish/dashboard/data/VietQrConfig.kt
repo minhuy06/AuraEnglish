@@ -10,9 +10,9 @@ package com.example.auraenglish.dashboard.data
  *
  * URL sinh QR: https://img.vietqr.io/image/{BANK}-{ACCOUNT}-{TEMPLATE}.png?...
  *
- * Xác nhận thanh toán production: gắn webhook SePay/Casso khớp nội dung chuyển khoản
- * (transferContent) rồi gọi OrderRepository.markOrderPaid. MVP hiện tại: học viên bấm
- * "Tôi đã chuyển khoản" → ghi PAID + mở khóa (cần thay bằng webhook khi lên store).
+ * Học viên bấm "Tôi đã chuyển khoản" chỉ → WAITING_CONFIRM (không mở khóa).
+ * Mở khóa: webhook SePay/Casso khớp transferContent rồi gọi OrderRepository.markOrderPaid,
+ * hoặc admin xác nhận đơn trong Firestore/admin tool.
  */
 object VietQrConfig {
     /** Mã ngân hàng VietQR (BIN hoặc short name). Ví dụ: VCB, MB, TCB, VPB, ACB */

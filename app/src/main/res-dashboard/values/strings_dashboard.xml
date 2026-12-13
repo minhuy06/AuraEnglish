@@ -72,5 +72,7 @@
     <string name="dash_checkout_bank">Chuyển khoản tới %1$s • %2$s</string>
     <string name="dash_checkout_confirm">Tôi đã chuyển khoản</string>
     <string name="dash_checkout_done">Đã mở khóa bộ đề</string>
-    <string name="dash_checkout_hint">Quét QR bằng app ngân hàng. Sau khi chuyển, bấm xác nhận bên dưới.</string>
+    <string name="dash_checkout_waiting">Đã ghi nhận. Bộ đề chỉ mở sau khi hệ thống xác minh giao dịch thật — chưa chuyển khoản thì chưa mở khóa.</string>
+    <string name="dash_checkout_waiting_btn">Đang chờ xác minh</string>
+    <string name="dash_checkout_hint">Quét QR bằng app ngân hàng đúng số tiền và nội dung CK. Bấm xác nhận chỉ để báo đã chuyển — không tự mở khóa.</string>
 </resources>

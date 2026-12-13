@@ -1,6 +1,5 @@
 package com.example.auraenglish.dashboard.ui
 
-import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -13,9 +12,9 @@ import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.dashboard.data.OrderRepository
+import com.example.auraenglish.dashboard.data.OrderStatus
 import com.example.auraenglish.dashboard.data.VietQrConfig
 import com.example.auraenglish.databinding.ActivityDashboardCheckoutBinding
-import com.example.auraenglish.practice.ui.PracticeExamListActivity
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import kotlinx.coroutines.launch
 
@@ -94,17 +93,23 @@ class DashboardCheckoutActivity : AppCompatActivity() {
         val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
         lifecycleScope.launch {
             val result = orders.confirmUserPaid(uid, orderId)
-            result.onSuccess {
+            result.onSuccess { order ->
+                if (order.status == OrderStatus.PAID) {
+                    Toast.makeText(
+                        this@DashboardCheckoutActivity,
+                        R.string.dash_checkout_done,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    finish()
+                    return@onSuccess
+                }
                 Toast.makeText(
                     this@DashboardCheckoutActivity,
-                    R.string.dash_checkout_done,
-                    Toast.LENGTH_SHORT
+                    R.string.dash_checkout_waiting,
+                    Toast.LENGTH_LONG
                 ).show()
-                startActivity(
-                    Intent(this@DashboardCheckoutActivity, PracticeExamListActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                )
-                finish()
+                binding.btnConfirmPaid.text = getString(R.string.dash_checkout_waiting_btn)
+                binding.btnConfirmPaid.isEnabled = false
             }.onFailure {
                 binding.btnConfirmPaid.isEnabled = true
                 Toast.makeText(
