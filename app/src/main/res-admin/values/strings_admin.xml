@@ -49,6 +49,11 @@
     <string name="type_paid_shop">Cửa hàng (Trả phí)</string>
     <string name="type_free">Đề miễn phí</string>
 
+    <string name="admin_sub_exam_skill_label">Dạng đề (kỹ năng)</string>
+    <string name="admin_skill_full">Full (L+R)</string>
+    <string name="admin_skill_listening_only">Listening</string>
+    <string name="admin_skill_reading_only">Reading</string>
+
     <string name="action_create">Tạo bộ đề</string>
     <string name="action_confirm_stop">Ngừng bán</string>
     <string name="action_confirm_delete">Xóa bộ đề</string>

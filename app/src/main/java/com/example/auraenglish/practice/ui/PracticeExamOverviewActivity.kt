@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
@@ -135,16 +136,20 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
         val qCount = PracticeSession.questions.size
         val duration = loaded.durationMinutes.takeIf { it > 0 }
             ?: repository.estimateDurationMinutes(qCount)
-        val meta = repository.formatExamMeta(qCount, duration)
-        exam = loaded.copy(parts = parts, durationMinutes = duration, meta = meta)
+        val skill = loaded.skillType
+        val meta = repository.formatExamMeta(qCount, duration, skill)
+        exam = loaded.copy(parts = parts, durationMinutes = duration, meta = meta, skillType = skill)
         PracticeSession.exam = exam
+        PracticeSession.skillType = skill
         binding.tvHeroMeta.text = meta
         val partBindings = listOf(
             binding.part1, binding.part2, binding.part3, binding.part4,
             binding.part5, binding.part6, binding.part7
         )
         parts.forEachIndexed { index, part ->
-            bindPart(partBindings[index], part)
+            val show = skill.includesPart(part.number) && part.total > 0
+            partBindings[index].root.isVisible = show
+            if (show) bindPart(partBindings[index], part)
         }
     }
 

@@ -439,7 +439,8 @@ class AdminExamShopRepository {
     suspend fun createSubExam(
         setId: String,
         title: String,
-        durationMinutes: Int = 120
+        durationMinutes: Int = 120,
+        skillType: ExamSkillType = ExamSkillType.FULL
     ): Result<String> {
         return try {
             val now = Timestamp.now()
@@ -451,6 +452,7 @@ class AdminExamShopRepository {
                     "title" to title.trim(),
                     "durationMinutes" to durationMinutes.coerceAtLeast(1),
                     "questionCount" to 0,
+                    "skillType" to skillType.value,
                     "createdAt" to now
                 )
             )
