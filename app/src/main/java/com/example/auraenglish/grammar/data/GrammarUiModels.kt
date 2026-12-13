@@ -7,7 +7,27 @@ data class GrammarQuestionUiModel(
     val options: List<String>,
     val correctIndex: Int,
     val explanationRule: String,
-    val explanationExample: String
+    val explanationExample: String,
+    val docId: String = "q_$id"
+)
+
+data class GrammarExamUiModel(
+    val id: String,
+    val title: String,
+    val level: String = "B1",
+    val durationMinutes: Int = 10,
+    val questions: List<GrammarQuestionUiModel> = emptyList()
+)
+
+data class GrammarAttemptUiModel(
+    val attemptId: String,
+    val examId: String,
+    val examTitle: String,
+    val questions: List<GrammarQuestionUiModel>,
+    val userAnswers: Map<Int, Int>,
+    val score: Int,
+    val total: Int,
+    val awardedPoints: Int = 0
 )
 
 data class GrammarNavItemUiModel(
@@ -17,8 +37,13 @@ data class GrammarNavItemUiModel(
     val isSelected: Boolean
 )
 
+/**
+ * Lưu bộ câu hỏi mẫu để auto-seed lên Firestore `grammar_exams` lần đầu
+ * và giữ cache phiên vừa nộp bài để chuyển nhanh sang `GrammarReviewActivity`.
+ */
 object GrammarSessionStore {
 
+    const val DEFAULT_EXAM_ID = "grammar_exam_01"
     const val EXAM_TITLE = "Đề số 01"
 
     val questions: List<GrammarQuestionUiModel> = listOf(
@@ -69,9 +94,13 @@ object GrammarSessionStore {
         )
     )
 
-    val userAnswers: MutableMap<Int, Int> = mutableMapOf()
+    var lastAttempt: GrammarAttemptUiModel? = null
 
-    fun resetSession() {
-        userAnswers.clear()
-    }
+    fun createDefaultExam(): GrammarExamUiModel = GrammarExamUiModel(
+        id = DEFAULT_EXAM_ID,
+        title = EXAM_TITLE,
+        level = "B1",
+        durationMinutes = 10,
+        questions = questions
+    )
 }

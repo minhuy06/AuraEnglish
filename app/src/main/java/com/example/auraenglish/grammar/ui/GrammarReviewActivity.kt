@@ -4,22 +4,30 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityGrammarReviewBinding
 import com.example.auraenglish.grammar.adapter.GrammarQuestionNavAdapter
+import com.example.auraenglish.grammar.data.GrammarAttemptUiModel
 import com.example.auraenglish.grammar.data.GrammarNavItemUiModel
-import com.example.auraenglish.grammar.data.GrammarSessionStore
+import com.example.auraenglish.grammar.viewmodel.GrammarQuizViewModel
+import com.example.auraenglish.practice.utils.showToast
+import com.example.auraenglish.practice.utils.visibleIf
 
 class GrammarReviewActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityGrammarReviewBinding
+    private val viewModel: GrammarQuizViewModel by viewModels()
     private lateinit var navAdapter: GrammarQuestionNavAdapter
-    private val questions = GrammarSessionStore.questions
+
+    private val attemptId: String by lazy { intent.getStringExtra(EXTRA_ATTEMPT_ID).orEmpty() }
+    private var currentAttempt: GrammarAttemptUiModel? = null
     private var currentIndex: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,8 +39,12 @@ class GrammarReviewActivity : AppCompatActivity() {
         currentIndex = savedInstanceState?.getInt(KEY_REVIEW_INDEX, 0) ?: 0
 
         setupViews()
-        bindCurrentReview()
+        observeViewModel()
         setupListeners()
+
+        if (viewModel.reviewState.value is UiState.Idle) {
+            viewModel.loadAttemptForReview(attemptId)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -46,11 +58,6 @@ class GrammarReviewActivity : AppCompatActivity() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-
-        tvReviewSubtitle.text = getString(
-            R.string.grammar_review_subtitle_format,
-            GrammarSessionStore.EXAM_TITLE
-        )
 
         navAdapter = GrammarQuestionNavAdapter { index ->
             currentIndex = index
@@ -68,11 +75,40 @@ class GrammarReviewActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeViewModel() {
+        viewModel.reviewState.observe(this) { state ->
+            when (state) {
+                is UiState.Success -> {
+                    val attempt = state.data
+                    if (attempt.questions.isEmpty()) {
+                        showToast("Không có câu hỏi để xem lại.")
+                        finish()
+                        return@observe
+                    }
+                    currentAttempt = attempt
+                    currentIndex = currentIndex.coerceIn(0, attempt.questions.lastIndex)
+                    binding.tvReviewSubtitle.text = getString(
+                        R.string.grammar_review_subtitle_format,
+                        attempt.examTitle
+                    )
+                    bindCurrentReview()
+                }
+                is UiState.Error -> {
+                    showToast(state.message)
+                    finish()
+                }
+                UiState.Idle, UiState.Loading -> Unit
+            }
+        }
+    }
+
     private fun bindCurrentReview() = with(binding) {
+        val attempt = currentAttempt ?: return@with
+        val questions = attempt.questions
         val total = questions.size
-        val q = questions[currentIndex]
-        val userChoice = GrammarSessionStore.userAnswers[q.id]
-        val correctCount = questions.count { GrammarSessionStore.userAnswers[it.id] == it.correctIndex }
+        val q = questions.getOrNull(currentIndex) ?: return@with
+        val userChoice = attempt.userAnswers[q.id]
+        val correctCount = attempt.score
 
         tvReviewCounter.text = getString(R.string.grammar_review_counter_format, correctCount, total)
         pbReviewProgress.progress = ((correctCount * 100f) / total.coerceAtLeast(1)).toInt()
@@ -81,7 +117,7 @@ class GrammarReviewActivity : AppCompatActivity() {
             GrammarNavItemUiModel(
                 questionIndex = idx,
                 number = item.number,
-                isCorrect = GrammarSessionStore.userAnswers[item.id] == item.correctIndex,
+                isCorrect = attempt.userAnswers[item.id] == item.correctIndex,
                 isSelected = idx == currentIndex
             )
         }
@@ -96,6 +132,7 @@ class GrammarReviewActivity : AppCompatActivity() {
         tvReviewQuestionText.text = q.question
         tvExplanationRule.text = q.explanationRule
         tvExplanationExample.text = q.explanationExample
+        tvExplanationExample.visibleIf(q.explanationExample.isNotBlank())
 
         val rows = listOf(
             OptionRow(reviewOptionA, tvRevALetter, tvRevAText, tvRevAMark),
@@ -142,7 +179,8 @@ class GrammarReviewActivity : AppCompatActivity() {
     private fun setupListeners() = with(binding) {
         btnBackGrammarReview.setOnClickListener { finish() }
         btnNextReviewQuestion.setOnClickListener {
-            if (currentIndex < questions.lastIndex) {
+            val lastIndex = currentAttempt?.questions?.lastIndex ?: return@setOnClickListener
+            if (currentIndex < lastIndex) {
                 currentIndex++
                 bindCurrentReview()
             } else {
@@ -159,6 +197,7 @@ class GrammarReviewActivity : AppCompatActivity() {
     )
 
     companion object {
+        const val EXTRA_ATTEMPT_ID = "extra_grammar_attempt_id"
         private const val KEY_REVIEW_INDEX = "key_grammar_review_index"
     }
 }

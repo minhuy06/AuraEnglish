@@ -19,7 +19,11 @@ class DashboardCourseAdapter(
 
     object Diff : DiffUtil.ItemCallback<DashCourse>() {
         override fun areItemsTheSame(oldItem: DashCourse, newItem: DashCourse) =
-            oldItem.title == newItem.title
+            if (oldItem.id.isNotBlank() && newItem.id.isNotBlank()) {
+                oldItem.id == newItem.id
+            } else {
+                oldItem.title == newItem.title
+            }
 
         override fun areContentsTheSame(oldItem: DashCourse, newItem: DashCourse) =
             oldItem == newItem
@@ -61,7 +65,7 @@ class DashboardCourseAdapter(
             progressFill.post {
                 val parentW = (progressFill.parent as android.view.View).width
                 val ratio = item.done / item.total.coerceAtLeast(1).toFloat()
-                val target = (parentW * ratio).toInt().coerceAtLeast(8)
+                val target = if (item.done <= 0) 0 else (parentW * ratio).toInt().coerceAtLeast(8)
                 ValueAnimator.ofInt(0, target).apply {
                     duration = 420
                     interpolator = DecelerateInterpolator()
