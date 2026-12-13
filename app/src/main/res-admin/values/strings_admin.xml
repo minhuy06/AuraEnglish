@@ -2,6 +2,13 @@
 <resources>
     <string name="admin_exam_shop_title">Quản lý bộ đề &amp; Cửa hàng</string>
     <string name="admin_create_exam_set">+ Tạo bộ đề</string>
+    <string name="admin_payment_orders">Đơn CK</string>
+    <string name="admin_payment_orders_title">Đối soát thanh toán</string>
+    <string name="admin_payment_orders_hint">Đối chiếu nội dung CK với app ngân hàng. Khi đã thấy tiền vào TK, bấm xác nhận để mở khóa bộ đề cho học viên.</string>
+    <string name="admin_payment_orders_empty">Không có đơn đang chờ</string>
+    <string name="admin_payment_confirm">Đã nhận tiền — mở khóa</string>
+    <string name="admin_payment_confirmed">Đã mở khóa bộ đề cho học viên</string>
+    <string name="admin_payment_meta">%1$sđ • %2$s • %3$s</string>
     <string name="admin_search_exam_hint">Tìm kiếm đề thi TOEIC, gói đề cửa hàng...</string>
     <string name="admin_filter_all">Tất cả</string>
     <string name="admin_filter_shop">Cửa hàng (Trả phí)</string>

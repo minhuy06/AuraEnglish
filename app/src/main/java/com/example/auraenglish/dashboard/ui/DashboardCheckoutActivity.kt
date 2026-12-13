@@ -16,9 +16,10 @@ import com.example.auraenglish.dashboard.data.OrderStatus
 import com.example.auraenglish.dashboard.data.VietQrConfig
 import com.example.auraenglish.databinding.ActivityDashboardCheckoutBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
+import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.launch
 
-// Thanh toán bộ đề qua VietQR (img.vietqr.io)
+// Thanh toán bộ đề qua VietQR — chờ admin/webhook xác minh mới mở khóa
 class DashboardCheckoutActivity : AppCompatActivity() {
 
     companion object {
@@ -30,6 +31,7 @@ class DashboardCheckoutActivity : AppCompatActivity() {
     private lateinit var binding: ActivityDashboardCheckoutBinding
     private val orders = OrderRepository()
     private var orderId: String = ""
+    private var orderListener: ListenerRegistration? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +78,7 @@ class DashboardCheckoutActivity : AppCompatActivity() {
                 Glide.with(this@DashboardCheckoutActivity)
                     .load(order.qrImageUrl)
                     .into(binding.ivQr)
+                watchOrder(order.id)
             }.onFailure {
                 Toast.makeText(
                     this@DashboardCheckoutActivity,
@@ -85,6 +88,31 @@ class DashboardCheckoutActivity : AppCompatActivity() {
                 finish()
             }
         }
+    }
+
+    private fun watchOrder(id: String) {
+        orderListener?.remove()
+        orderListener = orders.observeOrder(
+            orderId = id,
+            onUpdate = { order ->
+                when (order.status) {
+                    OrderStatus.PAID -> {
+                        Toast.makeText(
+                            this,
+                            R.string.dash_checkout_done,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        finish()
+                    }
+                    OrderStatus.WAITING_CONFIRM -> {
+                        binding.btnConfirmPaid.text = getString(R.string.dash_checkout_waiting_btn)
+                        binding.btnConfirmPaid.isEnabled = false
+                    }
+                    else -> Unit
+                }
+            },
+            onError = { }
+        )
     }
 
     private fun confirmPaid() {
@@ -119,6 +147,11 @@ class DashboardCheckoutActivity : AppCompatActivity() {
                 ).show()
             }
         }
+    }
+
+    override fun onDestroy() {
+        orderListener?.remove()
+        super.onDestroy()
     }
 
     private fun formatPrice(amount: Long): String =

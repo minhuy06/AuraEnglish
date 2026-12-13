@@ -149,6 +149,9 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".admin.ui.AdminPaymentOrdersActivity"
+            android:exported="false" />
+        <activity
             android:name=".admin.ui.AdminExamDetailActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

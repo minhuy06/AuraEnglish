@@ -5,6 +5,7 @@ import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 
@@ -143,16 +144,59 @@ class OrderRepository {
         }
     }
 
-    /** Chỉ gọi từ admin hoặc webhook xác minh giao dịch thật. */
-    suspend fun markOrderPaid(orderId: String): Result<Unit> {
+    /** Đơn chờ admin đối soát (WAITING_CONFIRM + PENDING gần đây). */
+    fun observeOrdersNeedingReview(
+        onUpdate: (List<ExamOrder>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        return db.collection(FirestoreCollections.ORDERS)
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                val list = snap?.documents.orEmpty()
+                    .mapNotNull { doc ->
+                        val order = mapOrder(doc.id, doc.data.orEmpty())
+                        when (order.status) {
+                            OrderStatus.WAITING_CONFIRM, OrderStatus.PENDING -> order
+                            else -> null
+                        }
+                    }
+                    .sortedByDescending { it.createdAtMs }
+                onUpdate(list)
+            }
+    }
+
+    fun observeOrder(
+        orderId: String,
+        onUpdate: (ExamOrder) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        return db.collection(FirestoreCollections.ORDERS).document(orderId)
+            .addSnapshotListener { snap, error ->
+                if (error != null) {
+                    onError(error)
+                    return@addSnapshotListener
+                }
+                if (snap == null || !snap.exists()) return@addSnapshotListener
+                onUpdate(mapOrder(snap.id, snap.data.orEmpty()))
+            }
+    }
+
+    /** Admin đối soát: đã thấy tiền vào TK → mở khóa bộ đề. */
+    suspend fun markOrderPaid(orderId: String, verifiedBy: String = "admin"): Result<Unit> {
         return try {
             val snap = db.collection(FirestoreCollections.ORDERS).document(orderId).get().await()
             if (!snap.exists()) return Result.failure(IllegalArgumentException("Không có đơn"))
+            val status = snap.getString("status").orEmpty()
+            if (status == OrderStatus.PAID.name) return Result.success(Unit)
             markOrderPaidInternal(
                 orderId = orderId,
                 uid = snap.getString("uid").orEmpty(),
                 examId = snap.getString("examId").orEmpty(),
-                amount = snap.getLong("amount") ?: 0L
+                amount = snap.getLong("amount") ?: 0L,
+                verifiedBy = verifiedBy
             )
             Result.success(Unit)
         } catch (e: Exception) {
@@ -164,7 +208,8 @@ class OrderRepository {
         orderId: String,
         uid: String,
         examId: String,
-        amount: Long
+        amount: Long,
+        verifiedBy: String = "admin"
     ) {
         val now = Timestamp.now()
         val batch = db.batch()
@@ -176,7 +221,7 @@ class OrderRepository {
                 "paidAt" to now,
                 "updatedAt" to now,
                 "verified" to true,
-                "verifiedBy" to "admin_or_webhook"
+                "verifiedBy" to verifiedBy
             ),
             SetOptions.merge()
         )

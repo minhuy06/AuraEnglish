@@ -128,6 +128,11 @@ class AdminExamShopActivity : AppCompatActivity() {
     }
 
     private fun setupActions() {
+        binding.btnPaymentOrders.setOnClickListener {
+            startActivity(
+                android.content.Intent(this, AdminPaymentOrdersActivity::class.java)
+            )
+        }
         binding.btnCreateExamSet.setOnClickListener {
             dialogs.showCreateExamSet { title, isPaid, price, count, desc ->
                 viewModel.createExamSet(title, isPaid, price, count, desc)
