@@ -14,6 +14,7 @@ import com.example.auraenglish.auth.utils.inputValue
 import com.example.auraenglish.auth.utils.showValidationError
 import com.example.auraenglish.auth.validator.AuthFormValidator
 import com.example.auraenglish.auth.validator.AuthValidationError
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.dashboard.ui.DashboardHomeActivity
 import com.example.auraenglish.databinding.ActivityAuthLoginBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
@@ -64,6 +65,12 @@ class LoginActivity : AppCompatActivity() {
         val password = edtLoginPassword.inputValue().trim()
 
         if (AuthAccountData.isAdmin(email, password)) {
+            SessionManager(this@LoginActivity).saveSession(
+                uid = "admin_local",
+                username = "Admin",
+                email = email,
+                role = SessionManager.ROLE_ADMIN
+            )
             showToast(getString(R.string.auth_admin_login_success))
             startActivity(
                 Intent(this@LoginActivity, AdminCourseManageActivity::class.java)

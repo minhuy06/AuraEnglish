@@ -17,7 +17,7 @@ class DashboardStoreAdapter(
 
     object Diff : DiffUtil.ItemCallback<DashStoreItem>() {
         override fun areItemsTheSame(oldItem: DashStoreItem, newItem: DashStoreItem) =
-            oldItem.index == newItem.index
+            oldItem.id.ifBlank { oldItem.index } == newItem.id.ifBlank { newItem.index }
 
         override fun areContentsTheSame(oldItem: DashStoreItem, newItem: DashStoreItem) =
             oldItem == newItem
@@ -41,7 +41,6 @@ class DashboardStoreAdapter(
 
         fun bind(item: DashStoreItem) = with(binding) {
             val ctx = root.context
-            tvIndex.text = item.index
             tvTitle.text = item.title
             tvMeta.text = item.meta
             if (item.owned) {

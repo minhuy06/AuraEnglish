@@ -198,10 +198,37 @@
                 tools:text="This audio …" />
 
             <TextView
+                android:id="@+id/btnRevealAnswer"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_listen_soft_btn"
+                android:fontFamily="@font/dash_body"
+                android:gravity="center"
+                android:text="@string/listen_reveal_answer"
+                android:textColor="@color/listen_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvRevealAnswer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_listen_input"
+                android:fontFamily="@font/dash_body"
+                android:padding="14dp"
+                android:textColor="@color/listen_correct"
+                android:textSize="15sp"
+                android:visibility="gone"
+                tools:text="The meeting starts at nine."
+                tools:visibility="visible" />
+
+            <TextView
                 android:id="@+id/btnSubmit"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/bg_listen_primary_btn"
                 android:fontFamily="@font/dash_body"
                 android:gravity="center"

@@ -1,0 +1,125 @@
+{
+  "groups": [
+    {
+      "part": 1,
+      "imageUrl": "https://example.com/toeic/part1_photo01.jpg",
+      "audioUrl": "https://example.com/toeic/part1_q01.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": [
+            "A woman is typing on a laptop.",
+            "A woman is watering plants.",
+            "A woman is driving a car.",
+            "A woman is painting a wall."
+          ],
+          "correctIndex": 0,
+          "explanation": "Trong tranh, người phụ nữ đang gõ máy tính xách tay."
+        }
+      ]
+    },
+    {
+      "part": 2,
+      "audioUrl": "https://example.com/toeic/part2_q02.mp3",
+      "questions": [
+        {
+          "content": "",
+          "options": [
+            "At 3:00 P.M. in Room 4B.",
+            "Yes, I met him yesterday.",
+            "It was very informative."
+          ],
+          "correctIndex": 0,
+          "explanation": "Câu hỏi bắt đầu bằng 'When/Where' nên đáp án A trả lời đúng thời gian và địa điểm."
+        }
+      ]
+    },
+    {
+      "part": 3,
+      "audioUrl": "https://example.com/toeic/part3_conv01.mp3",
+      "questions": [
+        {
+          "content": "Where does the conversation most likely take place?",
+          "options": ["At a hotel", "At a pharmacy", "At an airport", "At a bank"],
+          "correctIndex": 0,
+          "explanation": "Người nói nhắc đến 'check-in' và 'room key'."
+        },
+        {
+          "content": "What does the man request?",
+          "options": ["A late checkout", "An extra towel", "A taxi", "A receipt"],
+          "correctIndex": 0,
+          "explanation": "Người đàn ông hỏi xin trả phòng muộn (late checkout)."
+        }
+      ]
+    },
+    {
+      "part": 4,
+      "audioUrl": "https://example.com/toeic/part4_talk01.mp3",
+      "questions": [
+        {
+          "content": "What is the purpose of the announcement?",
+          "options": [
+            "To announce a flight delay",
+            "To introduce a new manager",
+            "To advertise a store sale",
+            "To cancel a workshop"
+          ],
+          "correctIndex": 0,
+          "explanation": "Thông báo đề cập chuyến bay bị hoãn do thời tiết."
+        }
+      ]
+    },
+    {
+      "part": 5,
+      "questions": [
+        {
+          "content": "The quarterly budget must be approved _____ the finance committee.",
+          "options": ["by", "with", "from", "at"],
+          "correctIndex": 0,
+          "explanation": "Câu bị động dùng 'by' trước tác nhân thực hiện hành động."
+        }
+      ]
+    },
+    {
+      "part": 6,
+      "passage": "Dear Ms. Nguyen,\n\nThank you for applying to AuraTech. We are pleased to inform you that your interview has been scheduled [1] next Monday at 10:00 A.M. Please bring a copy of your portfolio [2].",
+      "questions": [
+        {
+          "content": "Choose the best word for blank [1].",
+          "options": ["for", "in", "by", "since"],
+          "correctIndex": 0,
+          "explanation": "Cấu trúc 'be scheduled for + thời gian'."
+        },
+        {
+          "content": "Choose the best phrase for blank [2].",
+          "options": ["with you", "of yourself", "for them", "at once"],
+          "correctIndex": 0,
+          "explanation": "'bring something with you' nghĩa là mang theo bên mình."
+        }
+      ]
+    },
+    {
+      "part": 7,
+      "passage": "NOTICE: Main Office Elevator Maintenance\n\nPlease be advised that Elevator B will be out of service on Thursday, October 12, from 9:00 A.M. to 2:00 P.M. for routine safety inspection. Staff and visitors are kindly asked to use Elevator A or the stairwell during this period.",
+      "questions": [
+        {
+          "content": "Why will Elevator B be unavailable?",
+          "options": [
+            "For a routine safety inspection",
+            "Because of a power outage",
+            "To replace the floor tiles",
+            "Due to a fire drill"
+          ],
+          "correctIndex": 0,
+          "explanation": "Thông báo ghi rõ 'for routine safety inspection'."
+        },
+        {
+          "content": "How long will the maintenance last?",
+          "options": ["3 hours", "4 hours", "5 hours", "6 hours"],
+          "correctIndex": 2,
+          "explanation": "Từ 9:00 A.M. đến 2:00 P.M. là 5 tiếng."
+        }
+      ]
+    }
+  ]
+}

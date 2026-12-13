@@ -60,10 +60,12 @@ class PracticeExamListActivity : AppCompatActivity() {
     private fun setupViews() {
         // Click đề → lưu currentExamId rồi mở overview
         examAdapter = PracticeExamAdapter { exam ->
-            PracticeSampleData.currentExamId = exam.id
+            PracticeSession.currentExamId = exam.id
             startActivity(
-                Intent(this, PracticeExamOverviewActivity::class.java)
-                    .putExtra(PracticeSampleData.EXTRA_EXAM_ID, exam.id)
+                Intent(this, PracticeSubExamListActivity::class.java)
+                    .putExtra(PracticeSession.EXTRA_SET_ID, exam.id)
+                    .putExtra(PracticeSession.EXTRA_EXAM_ID, exam.id)
+                    .putExtra(PracticeSubExamListActivity.EXTRA_SET_TITLE, exam.title)
             )
         }
         binding.examList.apply {

@@ -1,0 +1,37 @@
+[
+  {
+    "part": 5,
+    "content": "The marketing director _____ the quarterly sales report before the board meeting.",
+    "options": ["review", "reviewed", "reviewing", "reviews"],
+    "correctIndex": 1,
+    "explanation": "Hành động đã hoàn tất trước cuộc họp trong quá khứ nên dùng thì quá khứ đơn 'reviewed'."
+  },
+  {
+    "part": 5,
+    "content": "All employees are required to submit their expense claims _____ Friday at 5:00 P.M.",
+    "options": ["by", "until", "at", "since"],
+    "correctIndex": 0,
+    "explanation": "Dùng 'by' để diễn tả hạn chót (trước hoặc đúng thời điểm đó)."
+  },
+  {
+    "part": 5,
+    "content": "Ms. Tran received a promotion because of her _____ performance throughout the year.",
+    "options": ["exception", "exceptionally", "exceptional", "except"],
+    "correctIndex": 2,
+    "explanation": "Trước danh từ 'performance' cần một tính từ: 'exceptional' (xuất sắc)."
+  },
+  {
+    "part": 5,
+    "content": "Although the new software is expensive, it will _____ reduce processing time.",
+    "options": ["significant", "significantly", "significance", "signify"],
+    "correctIndex": 1,
+    "explanation": "Bổ nghĩa cho động từ 'reduce' cần một trạng từ: 'significantly'."
+  },
+  {
+    "part": 5,
+    "content": "Please contact the IT help desk _____ you experience any trouble logging into the portal.",
+    "options": ["should", "unless", "despite", "during"],
+    "correctIndex": 0,
+    "explanation": "Đảo ngữ câu điều kiện loại 1: 'should you experience' = 'if you experience'."
+  }
+]

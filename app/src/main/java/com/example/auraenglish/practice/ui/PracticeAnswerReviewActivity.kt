@@ -1,28 +1,36 @@
 package com.example.auraenglish.practice.ui
 
-import com.example.auraenglish.practice.utils.*
-
-import com.example.auraenglish.practice.helper.*
-
-import com.example.auraenglish.practice.data.*
-
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityPracticeAnswerReviewBinding
 import com.example.auraenglish.databinding.ItemPracticeOptionBinding
 import com.example.auraenglish.databinding.ItemPracticeQuestionNavBinding
+import com.example.auraenglish.practice.data.PracticeFirestoreRepository
+import com.example.auraenglish.practice.data.PracticeQuestion
+import com.example.auraenglish.practice.data.PracticeSession
+import kotlinx.coroutines.launch
 
-// Xem lại đáp án (chỉ đọc)
+// Xem lại đáp án (chỉ đọc) — từ PracticeSession hoặc bài nộp trên Firestore
 class PracticeAnswerReviewActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityPracticeAnswerReviewBinding
-    private var currentNumber = 11
+    private val repository = PracticeFirestoreRepository()
+    private var currentNumber = 1
+    private var reviewQuestions: List<PracticeQuestion> = emptyList()
+    private val optionBindings: List<ItemPracticeOptionBinding> by lazy {
+        listOf(binding.optionA, binding.optionB, binding.optionC, binding.optionD)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,32 +44,81 @@ class PracticeAnswerReviewActivity : AppCompatActivity() {
             insets
         }
 
-        currentNumber = intent.getIntExtra(PracticeSampleData.EXTRA_QUESTION_NUMBER, 11)
-
         binding.btnBack.setOnClickListener { finish() }
         binding.btnPrev.setOnClickListener { move(-1) }
         binding.btnNext.setOnClickListener { move(1) }
 
+        if (PracticeSession.questions.isNotEmpty()) {
+            reviewQuestions = PracticeSession.questions.toList()
+            startReview()
+            return
+        }
+
+        lifecycleScope.launch {
+            val uid = FirebaseProvider.currentUid()
+                ?: SessionManager(this@PracticeAnswerReviewActivity).getUid()
+            val examId = intent.getStringExtra(PracticeSession.EXTRA_EXAM_ID).orEmpty()
+            val setId = intent.getStringExtra(PracticeSession.EXTRA_SET_ID)
+                ?.takeIf { it.isNotBlank() }
+                ?: examId.substringBefore(':')
+            val subId = intent.getStringExtra(PracticeSession.EXTRA_SUB_EXAM_ID)
+                ?.takeIf { it.isNotBlank() }
+                ?: examId.substringAfter(':', missingDelimiterValue = "")
+            val attemptId = intent.getStringExtra(PracticeSession.EXTRA_ATTEMPT_ID).orEmpty()
+            val review = repository.loadAttemptReview(
+                uid = uid,
+                setId = setId,
+                subExamId = subId,
+                attemptId = attemptId
+            ).getOrNull()
+            if (review == null || review.questions.isEmpty()) {
+                Toast.makeText(
+                    this@PracticeAnswerReviewActivity,
+                    "Không có đáp án để xem lại",
+                    Toast.LENGTH_SHORT
+                ).show()
+                finish()
+                return@launch
+            }
+            reviewQuestions = review.questions
+            PracticeSession.questions = review.questions.map { it.copy() }.toMutableList()
+            PracticeSession.setId = review.setId.ifBlank { setId }
+            PracticeSession.subExamId = review.subExamId.ifBlank { subId }
+            PracticeSession.currentExamId = review.examId.ifBlank { examId }
+            startReview()
+        }
+    }
+
+    private fun startReview() {
+        if (reviewQuestions.isEmpty()) {
+            Toast.makeText(this, "Không có đáp án để xem lại", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        currentNumber = intent.getIntExtra(
+            PracticeSession.EXTRA_QUESTION_NUMBER,
+            reviewQuestions.first().number
+        )
         showQuestion(currentNumber)
     }
 
     private fun move(delta: Int) {
-        val numbers = PracticeSampleData.part5Questions.map { it.number }
+        val numbers = reviewQuestions.map { it.number }
         val index = numbers.indexOf(currentNumber)
         val next = numbers.getOrNull(index + delta) ?: return
         showQuestion(next)
     }
 
     private fun showQuestion(number: Int) {
-        val question = PracticeSampleData.questionByNumber(number) ?: return
+        val question = reviewQuestions.firstOrNull { it.number == number } ?: return
         currentNumber = number
-        val list = PracticeSampleData.part5Questions
+        val list = reviewQuestions
         val pos = list.indexOfFirst { it.number == number }.coerceAtLeast(0)
         binding.tvProgress.text = "${pos + 1} / ${list.size}"
         binding.tvTag.text = question.tag
         binding.tvQuestion.text = question.stem
-        binding.tvTranslation.text = question.translation
-        binding.tvExplanation.text = question.explanation
+        binding.tvTranslation.text = question.translation.ifBlank { "—" }
+        binding.tvExplanation.text = question.explanation.ifBlank { "Chưa có giải thích." }
 
         val user = question.userAnswerIndex
         val correct = question.correctIndex
@@ -81,16 +138,21 @@ class PracticeAnswerReviewActivity : AppCompatActivity() {
             )
         )
 
-        bindOption(binding.optionA, 0, "A", question.options[0], question)
-        bindOption(binding.optionB, 1, "B", question.options[1], question)
-        bindOption(binding.optionC, 2, "C", question.options[2], question)
-        bindOption(binding.optionD, 3, "D", question.options[3], question)
+        optionBindings.forEachIndexed { index, item ->
+            val text = question.options.getOrNull(index)
+            if (text == null) {
+                item.root.visibility = View.GONE
+            } else {
+                item.root.visibility = View.VISIBLE
+                bindOption(item, index, ('A' + index).toString(), text, question)
+            }
+        }
         renderNav()
     }
 
     private fun renderNav() {
         binding.questionNav.removeAllViews()
-        PracticeSampleData.part5Questions.forEach { q ->
+        reviewQuestions.forEach { q ->
             val item = ItemPracticeQuestionNavBinding.inflate(
                 LayoutInflater.from(this), binding.questionNav, false
             )
@@ -116,7 +178,6 @@ class PracticeAnswerReviewActivity : AppCompatActivity() {
         }
     }
 
-    // Tô đúng/sai — không cho chọn lại
     private fun bindOption(
         item: ItemPracticeOptionBinding,
         index: Int,

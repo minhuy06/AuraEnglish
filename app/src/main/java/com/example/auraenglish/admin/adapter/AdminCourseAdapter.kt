@@ -16,7 +16,8 @@ import com.example.auraenglish.practice.utils.setOnClickDebounced
 class AdminCourseAdapter(
     private val onPrimaryAction: (AdminCourseUiModel) -> Unit,
     private val onEditClick: (AdminCourseUiModel) -> Unit,
-    private val onDangerAction: (AdminCourseUiModel) -> Unit
+    private val onDangerAction: (AdminCourseUiModel) -> Unit,
+    private val onDeleteClick: (AdminCourseUiModel) -> Unit
 ) : ListAdapter<AdminCourseUiModel, AdminCourseAdapter.CourseViewHolder>(CourseDiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CourseViewHolder {
@@ -40,44 +41,45 @@ class AdminCourseAdapter(
             val ctx = root.context
             tvCourseSkillTag.text = item.skillTag
             tvCourseName.text = item.title
-            tvCourseStats.text = if (item.isPublished) {
+            tvCourseStats.text = if (item.isPublished || item.skill == AdminCourseSkill.LISTEN) {
                 item.metaStats
             } else {
                 ctx.getString(R.string.admin_course_unpublished_meta)
             }
 
+            val manageLabelRes = when (item.skill) {
+                AdminCourseSkill.VOCAB -> R.string.admin_course_action_manage_vocab
+                AdminCourseSkill.GRAMMAR -> R.string.admin_course_action_manage_grammar
+                else -> R.string.admin_course_action_manage_listen
+            }
+            btnCoursePrimaryAction.setText(manageLabelRes)
+            btnCoursePrimaryAction.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary_soft))
+            btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_primary))
+            btnCourseEdit.setText(R.string.admin_action_edit)
+
             if (item.isPublished) {
                 tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_published)
                 tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_free_badge)
                 tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_success))
-
-                val manageLabelRes = when (item.skill) {
-                    AdminCourseSkill.VOCAB -> R.string.admin_course_action_manage_vocab
-                    AdminCourseSkill.GRAMMAR -> R.string.admin_course_action_manage_grammar
-                    else -> R.string.admin_course_action_manage_listen
-                }
-                btnCoursePrimaryAction.setText(manageLabelRes)
-                btnCoursePrimaryAction.backgroundTintList =
-                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary_soft))
-                btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_primary))
-
                 btnCourseDangerAction.setText(R.string.admin_course_action_hide)
+                btnCourseDangerAction.backgroundTintList =
+                    ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_danger_soft))
+                btnCourseDangerAction.setTextColor(ContextCompat.getColor(ctx, R.color.admin_danger))
             } else {
                 tvCourseStatusBadge.text = ctx.getString(R.string.admin_course_status_draft)
                 tvCourseStatusBadge.setBackgroundResource(R.drawable.bg_admin_price_badge)
                 tvCourseStatusBadge.setTextColor(ContextCompat.getColor(ctx, R.color.admin_price_text))
-
-                btnCoursePrimaryAction.setText(R.string.admin_course_action_publish)
-                btnCoursePrimaryAction.backgroundTintList =
+                btnCourseDangerAction.setText(R.string.admin_course_action_publish)
+                btnCourseDangerAction.backgroundTintList =
                     ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.admin_primary))
-                btnCoursePrimaryAction.setTextColor(ContextCompat.getColor(ctx, R.color.white))
-
-                btnCourseDangerAction.setText(R.string.admin_course_action_delete)
+                btnCourseDangerAction.setTextColor(ContextCompat.getColor(ctx, R.color.white))
             }
 
             btnCoursePrimaryAction.setOnClickDebounced { onPrimaryAction(item) }
             btnCourseEdit.setOnClickDebounced { onEditClick(item) }
             btnCourseDangerAction.setOnClickDebounced { onDangerAction(item) }
+            btnCourseDeleteTop.setOnClickDebounced { onDeleteClick(item) }
         }
     }
 

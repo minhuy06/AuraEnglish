@@ -81,6 +81,7 @@
             android:name=".practice.ui.PracticeExamListActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".practice.ui.PracticeSubExamListActivity" android:exported="false" />
         <activity android:name=".practice.ui.PracticeExamOverviewActivity" android:exported="false" />
         <activity android:name=".practice.ui.PracticePart5Activity" android:exported="false" />
         <activity android:name=".practice.ui.PracticeBookmarkedActivity" android:exported="false" />
@@ -144,7 +145,23 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".admin.ui.AdminExamDetailActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".admin.ui.AdminListeningActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".admin.ui.AdminListeningDetailActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
             android:name=".admin.ui.AdminCourseManageActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".admin.ui.AdminCourseTopicActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity

@@ -1,0 +1,37 @@
+[
+  {
+    "part": 5,
+    "content": "The conference room has been reserved _____ the client presentation tomorrow morning.",
+    "options": ["for", "to", "with", "about"],
+    "correctIndex": 0,
+    "explanation": "Cấu trúc 'reserve something for something' mang nghĩa đặt chỗ cho mục đích gì."
+  },
+  {
+    "part": 5,
+    "content": "Our supplier promised to deliver the replacement parts as soon as they become _____.",
+    "options": ["avail", "availability", "available", "availably"],
+    "correctIndex": 2,
+    "explanation": "Sau động từ nối 'become' cần một tính từ: 'available' (có sẵn)."
+  },
+  {
+    "part": 5,
+    "content": "Neither the branch manager nor the accountants _____ notified about the policy update.",
+    "options": ["was", "were", "has", "is"],
+    "correctIndex": 1,
+    "explanation": "Với 'Neither A nor B', động từ chia theo chủ ngữ gần nhất B ('the accountants' số nhiều -> 'were')."
+  },
+  {
+    "part": 5,
+    "content": "Customers who register online will receive a 15 percent _____ on their first order.",
+    "options": ["discount", "refund", "receipt", "invoice"],
+    "correctIndex": 0,
+    "explanation": "'receive a 15 percent discount' nghĩa là nhận mức giảm giá 15%."
+  },
+  {
+    "part": 5,
+    "content": "The construction project was delayed _____ unexpected weather conditions.",
+    "options": ["because", "due to", "although", "however"],
+    "correctIndex": 1,
+    "explanation": "Trước cụm danh từ 'unexpected weather conditions' dùng giới từ 'due to'."
+  }
+]

@@ -26,6 +26,9 @@ import com.example.auraenglish.R
 import com.example.auraenglish.databinding.DialogPracticeAddWordBinding
 import com.example.auraenglish.databinding.DialogPracticeCreateTopicBinding
 import com.example.auraenglish.databinding.PopupPracticeWordActionsBinding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 // Bôi đen từ → lưu sổ từ / tạo topic
 object PracticeWordHelper {
@@ -129,7 +132,7 @@ object PracticeWordHelper {
         binding.etWord.setText(initialWord)
         binding.etWord.setSelection(initialWord.length)
 
-        var selectedTopic = PracticeSampleData.topics.first()
+        var selectedTopic = PracticeSession.topics.first()
         binding.tvTopic.text = selectedTopic
 
         var selectedType = activity.getString(R.string.practice_word_type_noun)
@@ -177,7 +180,7 @@ object PracticeWordHelper {
                 return@setOnClickListener
             }
             val phonetic = binding.etPhonetic.text?.toString().orEmpty()
-            val added = PracticeSampleData.addWord(
+            val saved = PracticeSession.addWord(
                 raw = word,
                 fromQuestion = questionNumber,
                 topic = selectedTopic,
@@ -185,10 +188,17 @@ object PracticeWordHelper {
                 wordType = selectedType
             )
             activity.showToast(
-                if (added) activity.getString(R.string.practice_word_added_named, word)
+                if (saved != null) activity.getString(R.string.practice_word_added_named, word)
                 else activity.getString(R.string.practice_word_exists, word)
             )
-            if (added) onWordAdded?.invoke()
+            if (saved != null) {
+                val uid = com.example.auraenglish.core.firebase.FirebaseProvider.currentUid()
+                    ?: com.example.auraenglish.core.session.SessionManager(activity).getUid()
+                CoroutineScope(Dispatchers.IO).launch {
+                    PracticeFirestoreRepository().saveWordToVocab(uid, saved)
+                }
+                onWordAdded?.invoke()
+            }
             dialog.dismiss()
         }
         dialog.show()
@@ -218,7 +228,7 @@ object PracticeWordHelper {
                 binding.tvTopicError.isVisible = true
                 return@setOnClickListener
             }
-            val created = PracticeSampleData.addTopic(name)
+            val created = PracticeSession.addTopic(name)
             if (!created) {
                 binding.tvTopicError.text = activity.getString(R.string.practice_topic_exists, name)
                 binding.tvTopicError.isVisible = true
@@ -255,7 +265,7 @@ object PracticeWordHelper {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
 
-        PracticeSampleData.topics.forEach { topic ->
+        PracticeSession.topics.forEach { topic ->
             val item = TextView(activity).apply {
                 text = topic
                 setTextColor(activity.getColor(R.color.practice_text_primary))
@@ -275,7 +285,7 @@ object PracticeWordHelper {
     fun highlightSavedWords(textView: TextView, source: String) {
         val spannable = SpannableString(source)
         val highlight = textView.context.getColor(R.color.practice_word_highlight)
-        PracticeSampleData.savedWords.forEach { saved ->
+        PracticeSession.savedWords.forEach { saved ->
             val target = saved.word
             if (target.isBlank()) return@forEach
             var index = source.indexOf(target, ignoreCase = true)

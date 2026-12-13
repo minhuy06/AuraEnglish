@@ -11,11 +11,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.auraenglish.databinding.ActivityDashboardHomeBinding
 import com.example.auraenglish.dashboard.data.CourseFilter
-import com.example.auraenglish.practice.data.ExamStatus
-import com.example.auraenglish.practice.data.PracticeSampleData
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
-import com.example.auraenglish.practice.ui.PracticeExamOverviewActivity
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.room.ui.RoomHubActivity
 
@@ -60,27 +57,11 @@ class DashboardHomeActivity : AppCompatActivity() {
     }
 
     private fun bindHeroSuggestion() {
-        val doing = PracticeSampleData.exams.firstOrNull { it.status == ExamStatus.DOING }
-            ?: PracticeSampleData.exams.firstOrNull { it.status == ExamStatus.TODO }
-        if (doing != null) {
-            val left = ((200 - doing.answeredCount).coerceAtLeast(0) * 0.6).toInt().coerceAtLeast(1)
-            binding.heroInclude.tvHeroSuggest.text =
-                "Gợi ý: tiếp tục ${doing.title} · còn ~$left phút"
-        }
+        binding.heroInclude.tvHeroSuggest.text = "Gợi ý: luyện đề TOEIC miễn phí trong kho đề"
     }
 
     private fun openSuggested() {
-        val exam = PracticeSampleData.exams.firstOrNull { it.status == ExamStatus.DOING }
-            ?: PracticeSampleData.exams.firstOrNull { it.status == ExamStatus.TODO }
-        if (exam != null) {
-            PracticeSampleData.currentExamId = exam.id
-            startActivity(
-                Intent(this, PracticeExamOverviewActivity::class.java)
-                    .putExtra(PracticeSampleData.EXTRA_EXAM_ID, exam.id)
-            )
-        } else {
-            openCategory(CourseFilter.EXAM)
-        }
+        openCategory(CourseFilter.EXAM)
     }
 
     private fun animateSkillBars() {

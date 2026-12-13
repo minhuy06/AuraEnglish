@@ -40,14 +40,6 @@ object AdminCourseStore {
             isPublished = true
         ),
         AdminCourseUiModel(
-            id = "c3",
-            title = "Luyện nghe & Phản xạ",
-            skill = AdminCourseSkill.LISTEN,
-            cefrLevel = "B1",
-            metaStats = "8 chủ đề • 32 bài nghe • 310 học viên đang học",
-            isPublished = true
-        ),
-        AdminCourseUiModel(
             id = "c4",
             title = "Từ vựng giao tiếp thông dụng",
             skill = AdminCourseSkill.VOCAB,
