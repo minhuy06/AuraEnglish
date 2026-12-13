@@ -18,8 +18,11 @@ class StoreCatalogRepository {
         val ownedIds = mutableSetOf<String>()
         var exams = emptyList<ExamSetUiModel>()
         var purchaseListener: ListenerRegistration? = null
+        var examsReady = false
+        var purchasesReady = uid.isNullOrBlank() || uid == "admin_local"
 
         fun publish() {
+            if (!examsReady || !purchasesReady) return
             onUpdate(toStoreItems(exams, ownedIds))
         }
 
@@ -35,9 +38,12 @@ class StoreCatalogRepository {
                     }
                     ownedIds.clear()
                     snapshot?.documents.orEmpty().forEach { doc ->
+                        // Chỉ tính đã mua khi đã xác minh thanh toán (tránh bản ghi mở khóa giả)
+                        if (doc.getBoolean("verified") != true) return@forEach
                         val examId = doc.getString("examId")?.takeIf { it.isNotBlank() } ?: doc.id
                         ownedIds.add(examId)
                     }
+                    purchasesReady = true
                     publish()
                 }
         }
@@ -53,6 +59,7 @@ class StoreCatalogRepository {
                 exams = snapshot?.documents.orEmpty().mapNotNull { doc ->
                     doc.data?.let { ExamSetUiModel.fromMap(doc.id, it) }
                 }
+                examsReady = true
                 publish()
             }
 

@@ -42,11 +42,15 @@ class OrderRepository {
             return Result.failure(IllegalArgumentException("Bộ đề hoặc giá không hợp lệ"))
         }
         return try {
-            val owned = db.collection(FirestoreCollections.USERS).document(uid)
+            val purchaseRef = db.collection(FirestoreCollections.USERS).document(uid)
                 .collection(FirestoreCollections.PURCHASED_EXAMS).document(examId)
-                .get().await()
+            val owned = purchaseRef.get().await()
             if (owned.exists()) {
-                return Result.failure(IllegalStateException("Bạn đã sở hữu bộ đề này"))
+                // Chỉ chặn khi đã xác minh thanh toán thật. Bản ghi mở khóa giả / cũ → xóa để mua lại.
+                if (owned.getBoolean("verified") == true) {
+                    return Result.failure(IllegalStateException("Bạn đã sở hữu bộ đề này"))
+                }
+                runCatching { purchaseRef.delete().await() }
             }
 
             val ref = db.collection(FirestoreCollections.ORDERS).document()
@@ -170,7 +174,9 @@ class OrderRepository {
             mapOf(
                 "status" to OrderStatus.PAID.name,
                 "paidAt" to now,
-                "updatedAt" to now
+                "updatedAt" to now,
+                "verified" to true,
+                "verifiedBy" to "admin_or_webhook"
             ),
             SetOptions.merge()
         )
@@ -183,7 +189,8 @@ class OrderRepository {
                     "examId" to examId,
                     "orderId" to orderId,
                     "amount" to amount,
-                    "purchasedAt" to now
+                    "purchasedAt" to now,
+                    "verified" to true
                 ),
                 SetOptions.merge()
             )
