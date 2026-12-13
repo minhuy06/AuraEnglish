@@ -3,6 +3,8 @@ package com.example.auraenglish.auth.utils
 import android.app.Activity
 import android.content.Intent
 import com.example.auraenglish.admin.ui.AdminCourseManageActivity
+import com.example.auraenglish.auth.ui.WelcomeActivity
+import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.model.UserProfile
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.dashboard.ui.DashboardHomeActivity
@@ -21,6 +23,16 @@ object AuthNavigator {
         }
         activity.startActivity(
             Intent(activity, destination)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        activity.finish()
+    }
+
+    fun logoutAndNavigateToWelcome(activity: Activity) {
+        FirebaseProvider.auth.signOut()
+        SessionManager(activity).clearSession()
+        activity.startActivity(
+            Intent(activity, WelcomeActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
         activity.finish()
