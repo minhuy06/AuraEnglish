@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.session.SessionManager
+import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.databinding.ActivityPracticeExamOverviewBinding
 import com.example.auraenglish.databinding.ItemPracticePartBinding
 import com.example.auraenglish.practice.data.ExamStatus
@@ -84,11 +85,12 @@ class PracticeExamOverviewActivity : AppCompatActivity() {
             val result = repository.loadSubExamForPractice(setId, subExamId)
             if (result.isFailure) {
                 loading = false
-                Toast.makeText(
+                UserFacingError.toastIfUserAction(
                     this@PracticeExamOverviewActivity,
-                    result.exceptionOrNull()?.message ?: "Không tải được đề",
-                    Toast.LENGTH_LONG
-                ).show()
+                    result.exceptionOrNull(),
+                    "Không tải được đề",
+                    showEvenIfTechnical = true
+                )
                 finish()
                 return@launch
             }

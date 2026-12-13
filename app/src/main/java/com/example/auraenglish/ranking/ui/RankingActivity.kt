@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
@@ -92,9 +91,6 @@ class RankingActivity : AppCompatActivity() {
         viewModel.uiState.observe(this) { state ->
             bindUi(state)
             selectChipForPeriod(state.period)
-            state.error?.let {
-                Toast.makeText(this, it, Toast.LENGTH_SHORT).show()
-            }
         }
     }
 

@@ -16,6 +16,7 @@ import com.example.auraenglish.R
 import com.example.auraenglish.admin.data.ExamSkillType
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.session.SessionManager
+import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.databinding.ActivityPracticeResultBinding
 import com.example.auraenglish.databinding.ItemPracticePartBinding
 import com.example.auraenglish.practice.data.ExamAttemptReview
@@ -261,11 +262,11 @@ class PracticeResultActivity : AppCompatActivity() {
                 )
             }
             saved.onFailure {
-                Toast.makeText(
+                UserFacingError.toastIfUserAction(
                     this@PracticeResultActivity,
-                    it.message ?: "Không lưu được kết quả",
-                    Toast.LENGTH_SHORT
-                ).show()
+                    it,
+                    "Không lưu được kết quả"
+                )
             }
             repository.clearDraft(uid, resolvedSet, resolvedSub)
         }

@@ -5,6 +5,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.ranking.data.RankEntry
 import com.example.auraenglish.ranking.data.RankPeriod
 import com.example.auraenglish.ranking.data.ScoreRepository
@@ -16,8 +17,7 @@ data class RankUiState(
     val listRows: List<RankEntry> = emptyList(),
     val me: RankEntry? = null,
     val aboveMe: RankEntry? = null,
-    val loading: Boolean = false,
-    val error: String? = null
+    val loading: Boolean = false
 )
 
 class RankingViewModel : ViewModel() {
@@ -31,7 +31,7 @@ class RankingViewModel : ViewModel() {
     }
 
     fun setPeriod(period: RankPeriod) {
-        _uiState.value = (_uiState.value ?: RankUiState()).copy(period = period, loading = true, error = null)
+        _uiState.value = (_uiState.value ?: RankUiState()).copy(period = period, loading = true)
         viewModelScope.launch {
             val uid = FirebaseProvider.currentUid()
             val result = scores.loadLeaderboard(uid, period)
@@ -45,11 +45,9 @@ class RankingViewModel : ViewModel() {
                     loading = false
                 )
             }.onFailure {
-                _uiState.value = RankUiState(
-                    period = period,
-                    loading = false,
-                    error = it.message ?: "Không tải được bảng xếp hạng"
-                )
+                // Query/index lỗi → UI trống, không hiện message kỹ thuật
+                UserFacingError.silent("ranking", it)
+                _uiState.value = RankUiState(period = period, loading = false)
             }
         }
     }

@@ -2,7 +2,6 @@ package com.example.auraenglish.practice.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -12,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.session.SessionManager
+import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.databinding.ActivityPracticeSubExamListBinding
 import com.example.auraenglish.practice.adapter.PracticeSubExamAdapter
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
@@ -77,11 +77,10 @@ class PracticeSubExamListActivity : AppCompatActivity() {
                 binding.tvEmpty.isVisible = list.isEmpty()
                 binding.examList.isVisible = list.isNotEmpty()
             }.onFailure { err ->
-                Toast.makeText(
-                    this@PracticeSubExamListActivity,
-                    err.message ?: "Không tải được danh sách đề",
-                    Toast.LENGTH_SHORT
-                ).show()
+                UserFacingError.silent("practice_sub_list", err)
+                adapter.submitList(emptyList())
+                binding.tvEmpty.isVisible = true
+                binding.examList.isVisible = false
             }
         }
     }
