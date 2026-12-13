@@ -126,8 +126,9 @@ class ListeningQuestionActivity : AppCompatActivity() {
 
     private fun confirmLeave() {
         PracticeConfirmHelper.showExitExam(this) {
-            persistAttemptIfDone()
-            finish()
+            persistAttemptIfDone {
+                finish()
+            }
         }
     }
 
@@ -233,18 +234,24 @@ class ListeningQuestionActivity : AppCompatActivity() {
         }
     }
 
-    private fun persistAttemptIfDone() {
+    private fun persistAttemptIfDone(onComplete: (() -> Unit)? = null) {
         ListeningSession.refreshProgress(exam)
-        if (exam.answeredCount <= 0) return
+        if (exam.answeredCount <= 0) {
+            onComplete?.invoke()
+            return
+        }
         val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
         lifecycleScope.launch {
-            repository.saveListeningAttempt(
-                uid = uid,
-                examId = exam.id,
-                examTitle = exam.title,
-                correctCount = exam.correctCount,
-                totalCount = exam.questions.size
-            )
+            runCatching {
+                repository.saveListeningAttempt(
+                    uid = uid,
+                    examId = exam.id,
+                    examTitle = exam.title,
+                    correctCount = exam.correctCount,
+                    totalCount = exam.questions.size
+                )
+            }
+            onComplete?.invoke()
         }
     }
 

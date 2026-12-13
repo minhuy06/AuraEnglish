@@ -11,6 +11,7 @@ import android.view.Window
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -24,8 +25,10 @@ import com.example.auraenglish.admin.data.AdminCourseContentRepository
 import com.example.auraenglish.admin.data.AdminListeningQuestion
 import com.example.auraenglish.admin.data.CourseLesson
 import com.example.auraenglish.admin.data.CourseTopic
+import com.example.auraenglish.core.media.CloudinaryUploader
 import com.example.auraenglish.databinding.ActivityAdminCourseTopicsBinding
 import com.example.auraenglish.databinding.DialogAdminListeningFormBinding
+import com.example.auraenglish.databinding.DialogAdminListeningQuestionBinding
 import com.example.auraenglish.databinding.ItemAdminListeningQuestionBinding
 import com.example.auraenglish.databinding.ItemAdminSubExamBinding
 import com.google.firebase.firestore.ListenerRegistration
@@ -47,6 +50,33 @@ class AdminCourseTopicActivity : AppCompatActivity() {
     private val topicAdapter = TopicAdapter()
     private val lessonAdapter = LessonAdapter()
     private val questionAdapter = QuestionAdapter()
+    private var activeQuestionForm: DialogAdminListeningQuestionBinding? = null
+
+    private val pickAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        val form = activeQuestionForm ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            form.btnPickAudio.isEnabled = false
+            form.btnConfirm.isEnabled = false
+            form.btnPickAudio.text = "Đang tải audio lên Cloudinary..."
+            try {
+                val folder = CloudinaryUploader.examFolder(
+                    selectedLesson?.title?.ifBlank { selectedTopic?.title } ?: selectedTopic?.title
+                )
+                val url = CloudinaryUploader.uploadAudio(applicationContext, uri, folder)
+                form.etAudio.setText(url)
+                toast("Đã tải audio lên Cloudinary")
+            } catch (e: Exception) {
+                toast(e.localizedMessage ?: "Upload audio thất bại")
+            } finally {
+                form.btnPickAudio.isEnabled = true
+                form.btnConfirm.isEnabled = true
+                form.btnPickAudio.text = "Chọn file Audio tải lên Cloudinary"
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -77,10 +107,9 @@ class AdminCourseTopicActivity : AppCompatActivity() {
         binding.btnAddTopic.setOnClickListener { promptName("Thêm chủ đề") { createTopic(it) } }
         binding.btnAddLesson.setOnClickListener {
             val topic = selectedTopic ?: return@setOnClickListener
-            if (selectedLesson != null) {
-                promptName("Thêm câu") { answer ->
-                    addQuestion(selectedLesson!!, answer)
-                }
+            val currentLesson = selectedLesson
+            if (currentLesson != null) {
+                showQuestionDialog(currentLesson, null, null)
             } else {
                 promptName("Thêm bài học") { createLesson(topic, it) }
             }
@@ -107,8 +136,8 @@ class AdminCourseTopicActivity : AppCompatActivity() {
                 val still = current != null && list.any { it.id == current.id }
                 if (!still) {
                     list.firstOrNull()?.let { selectTopic(it) } ?: clearTopic()
-                } else if (current != null) {
-                    selectedTopic = list.first { it.id == current.id }
+                } else {
+                    selectedTopic = list.first { it.id == current!!.id }
                 }
             },
             onError = { toast(it.message ?: "Không tải được chủ đề") }
@@ -204,17 +233,55 @@ class AdminCourseTopicActivity : AppCompatActivity() {
         }
     }
 
-    private fun addQuestion(lesson: CourseLesson, answer: String) {
+    private fun showQuestionDialog(
+        lesson: CourseLesson,
+        editIndex: Int?,
+        existing: AdminListeningQuestion?
+    ) {
         val topic = selectedTopic ?: return
-        val next = lesson.questions + AdminListeningQuestion(
-            number = lesson.questions.size + 1,
-            audioUrl = "",
-            answerText = answer
-        )
-        lifecycleScope.launch {
-            val result = repository.replaceLessonQuestions(courseId, topic.id, lesson.id, lesson.title, next)
-            toast(if (result.isSuccess) "Đã thêm câu" else result.exceptionOrNull()?.message ?: "Không lưu được câu")
+        val form = DialogAdminListeningQuestionBinding.inflate(LayoutInflater.from(this))
+        val dialog = dialog(form.root)
+        activeQuestionForm = form
+        dialog.setOnDismissListener {
+            if (activeQuestionForm === form) activeQuestionForm = null
         }
+
+        form.tvDialogTitle.text = if (existing == null) "Thêm câu nghe" else "Sửa câu ${existing.number}"
+        form.etAudio.setText(existing?.audioUrl.orEmpty())
+        form.etAnswer.setText(existing?.answerText.orEmpty())
+        form.btnPickAudio.setOnClickListener {
+            pickAudioLauncher.launch("audio/*")
+        }
+        form.btnCancel.setOnClickListener { dialog.dismiss() }
+        form.btnConfirm.setOnClickListener {
+            val answer = form.etAnswer.text?.toString()?.trim().orEmpty()
+            val audio = form.etAudio.text?.toString()?.trim().orEmpty()
+            if (answer.isEmpty()) {
+                toast("Nhập câu đúng")
+                return@setOnClickListener
+            }
+            val updatedList = lesson.questions.toMutableList()
+            if (editIndex == null) {
+                updatedList.add(
+                    AdminListeningQuestion(
+                        number = updatedList.size + 1,
+                        audioUrl = audio,
+                        answerText = answer
+                    )
+                )
+            } else if (editIndex in updatedList.indices) {
+                updatedList[editIndex] = updatedList[editIndex].copy(
+                    audioUrl = audio,
+                    answerText = answer
+                )
+            }
+            dialog.dismiss()
+            lifecycleScope.launch {
+                val result = repository.replaceLessonQuestions(courseId, topic.id, lesson.id, lesson.title, updatedList)
+                toast(if (result.isSuccess) "Đã lưu câu nghe" else result.exceptionOrNull()?.message ?: "Không lưu được câu")
+            }
+        }
+        dialog.show()
     }
 
     private fun showImportDialog() {
@@ -229,7 +296,7 @@ class AdminCourseTopicActivity : AppCompatActivity() {
         if (lesson != null) {
             form.tvJsonHint.text = "JSON thay toàn bộ câu của bài \"${lesson.title}\"."
         }
-        form.etJson.hint = "{ \"questions\": [ { \"audioUrl\": \"assets/exams/nghe_01/cau_01.mp3\", \"answerText\": \"The meeting starts at nine.\" } ] }"
+        form.etJson.hint = "{ \"questions\": [ { \"audioUrl\": \"https://res.cloudinary.com/.../cau_01.mp3\", \"answerText\": \"The meeting starts at nine.\" } ] }"
         form.btnConfirm.text = "Import"
         form.btnCancel.setOnClickListener { dialog.dismiss() }
         form.btnConfirm.setOnClickListener {
@@ -426,7 +493,10 @@ class AdminCourseTopicActivity : AppCompatActivity() {
                 b.tvNumber.text = "Câu ${item.number}"
                 b.tvAnswer.text = item.answerText
                 b.tvAudio.text = item.audioUrl.ifBlank { "Chưa có audio" }
-                b.btnEdit.isVisible = false
+                b.btnEdit.isVisible = true
+                b.btnEdit.setOnClickListener {
+                    selectedLesson?.let { lesson -> showQuestionDialog(lesson, index, item) }
+                }
                 b.btnDelete.setOnClickListener { confirmDeleteQuestion(index) }
             }
         }

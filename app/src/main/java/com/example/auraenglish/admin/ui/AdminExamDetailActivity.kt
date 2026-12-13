@@ -8,10 +8,14 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.Window
+import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -25,6 +29,7 @@ import com.example.auraenglish.R
 import com.example.auraenglish.admin.data.AdminExamShopRepository
 import com.example.auraenglish.admin.data.ExamQuestionItem
 import com.example.auraenglish.admin.data.SubExamItem
+import com.example.auraenglish.core.media.CloudinaryUploader
 import com.example.auraenglish.databinding.ActivityAdminExamDetailBinding
 import com.example.auraenglish.databinding.DialogImportQuestionsJsonBinding
 import com.example.auraenglish.databinding.ItemAdminQuestionBinding
@@ -47,6 +52,69 @@ class AdminExamDetailActivity : AppCompatActivity() {
 
     private val subExamAdapter = SubExamAdapter()
     private val questionAdapter = QuestionAdapter()
+
+    private var activeImageInput: EditText? = null
+    private var activeAudioInput: EditText? = null
+    private var activeImageButton: Button? = null
+    private var activeAudioButton: Button? = null
+
+    private val pickQuestionImageLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val input = activeImageInput ?: return@registerForActivityResult
+        val btn = activeImageButton
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            btn?.isEnabled = false
+            btn?.text = "Đang tải ảnh lên Cloudinary..."
+            try {
+                val folder = CloudinaryUploader.examFolder(
+                    selectedSubExam?.title?.ifBlank { setTitle } ?: setTitle
+                )
+                val url = CloudinaryUploader.uploadImage(applicationContext, uri, folder)
+                input.setText(url)
+                Toast.makeText(this@AdminExamDetailActivity, "Đã tải ảnh lên Cloudinary", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@AdminExamDetailActivity,
+                    e.localizedMessage ?: "Upload ảnh thất bại",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                btn?.isEnabled = true
+                btn?.text = "Chọn ảnh tải lên Cloudinary"
+            }
+        }
+    }
+
+    private val pickQuestionAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        val input = activeAudioInput ?: return@registerForActivityResult
+        val btn = activeAudioButton
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            btn?.isEnabled = false
+            btn?.text = "Đang tải audio lên Cloudinary..."
+            try {
+                val folder = CloudinaryUploader.examFolder(
+                    selectedSubExam?.title?.ifBlank { setTitle } ?: setTitle
+                )
+                val url = CloudinaryUploader.uploadAudio(applicationContext, uri, folder)
+                input.setText(url)
+                Toast.makeText(this@AdminExamDetailActivity, "Đã tải audio lên Cloudinary", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@AdminExamDetailActivity,
+                    e.localizedMessage ?: "Upload audio thất bại",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                btn?.isEnabled = true
+                btn?.text = "Chọn audio tải lên Cloudinary"
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,8 +176,8 @@ class AdminExamDetailActivity : AppCompatActivity() {
                         binding.btnImportJson.isVisible = false
                         binding.tvEmptyQuestions.isVisible = true
                     }
-                } else if (current != null) {
-                    val refreshed = list.first { it.id == current.id }
+                } else {
+                    val refreshed = list.first { it.id == current!!.id }
                     selectedSubExam = refreshed
                     binding.tvQuestionsHeader.text = "${refreshed.title} (${refreshed.questionCount} câu)"
                 }
@@ -385,9 +453,79 @@ class AdminExamDetailActivity : AppCompatActivity() {
                     "${letters.getOrElse(i) { "?" }}. $opt"
                 }.joinToString("\n")
                 b.tvCorrectAnswer.text = "Đáp án đúng: ${q.correctLetter}"
+                b.btnEditMedia.setOnClickListener { showEditQuestionMediaDialog(q) }
                 b.btnDeleteQuestion.setOnClickListener { confirmDeleteQuestion(q) }
             }
         }
+    }
+
+    private fun showEditQuestionMediaDialog(q: ExamQuestionItem) {
+        val exam = selectedSubExam ?: return
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 8)
+        }
+        val tvImgLabel = TextView(this).apply { text = "Link ảnh (Cloudinary)" }
+        val etImg = EditText(this).apply {
+            hint = "https://res.cloudinary.com/.../image.png"
+            setText(q.imageUrl)
+        }
+        val btnImg = Button(this).apply {
+            text = "Chọn ảnh tải lên Cloudinary"
+            setOnClickListener {
+                pickQuestionImageLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
+        }
+        val tvAudioLabel = TextView(this).apply {
+            text = "Link audio (Cloudinary)"
+            setPadding(0, 20, 0, 0)
+        }
+        val etAudio = EditText(this).apply {
+            hint = "https://res.cloudinary.com/.../audio.mp3"
+            setText(q.audioUrl)
+        }
+        val btnAudio = Button(this).apply {
+            text = "Chọn audio tải lên Cloudinary"
+            setOnClickListener { pickQuestionAudioLauncher.launch("audio/*") }
+        }
+        container.addView(tvImgLabel)
+        container.addView(etImg)
+        container.addView(btnImg)
+        container.addView(tvAudioLabel)
+        container.addView(etAudio)
+        container.addView(btnAudio)
+
+        activeImageInput = etImg
+        activeAudioInput = etAudio
+        activeImageButton = btnImg
+        activeAudioButton = btnAudio
+
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Ảnh & Audio — Câu #${q.order} (Part ${q.part})")
+            .setView(container)
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Lưu") { _, _ ->
+                val newImg = etImg.text?.toString().orEmpty()
+                val newAudio = etAudio.text?.toString().orEmpty()
+                lifecycleScope.launch {
+                    val res = repository.updateQuestionMedia(setId, exam.id, q.id, newImg, newAudio)
+                    Toast.makeText(
+                        this@AdminExamDetailActivity,
+                        if (res.isSuccess) "Đã cập nhật ảnh/audio" else (res.exceptionOrNull()?.message ?: "Lưu thất bại"),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .create()
+        dlg.setOnDismissListener {
+            if (activeImageInput === etImg) activeImageInput = null
+            if (activeAudioInput === etAudio) activeAudioInput = null
+            if (activeImageButton === btnImg) activeImageButton = null
+            if (activeAudioButton === btnAudio) activeAudioButton = null
+        }
+        dlg.show()
     }
 
     companion object {

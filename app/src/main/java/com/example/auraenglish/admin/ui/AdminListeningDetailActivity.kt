@@ -8,25 +8,58 @@ import android.view.LayoutInflater
 import android.view.Window
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.admin.adapter.AdminListeningQuestionAdapter
 import com.example.auraenglish.admin.data.AdminListeningQuestion
 import com.example.auraenglish.admin.viewmodel.AdminListeningDetailViewModel
+import com.example.auraenglish.core.media.CloudinaryUploader
 import com.example.auraenglish.databinding.ActivityAdminListeningDetailBinding
 import com.example.auraenglish.databinding.DialogAdminListeningFormBinding
 import com.example.auraenglish.databinding.DialogAdminListeningQuestionBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.launch
 
 class AdminListeningDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAdminListeningDetailBinding
     private val viewModel: AdminListeningDetailViewModel by viewModels()
     private lateinit var adapter: AdminListeningQuestionAdapter
+    private var activeQuestionForm: DialogAdminListeningQuestionBinding? = null
+
+    private val pickAudioLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        val form = activeQuestionForm ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            form.btnPickAudio.isEnabled = false
+            form.btnConfirm.isEnabled = false
+            form.btnPickAudio.text = "Đang tải audio lên Cloudinary..."
+            try {
+                val folder = CloudinaryUploader.examFolder(viewModel.state.value?.exam?.title)
+                val url = CloudinaryUploader.uploadAudio(applicationContext, uri, folder)
+                form.etAudio.setText(url)
+                Toast.makeText(this@AdminListeningDetailActivity, "Đã tải audio lên Cloudinary", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@AdminListeningDetailActivity,
+                    e.localizedMessage ?: "Upload audio thất bại",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                form.btnPickAudio.isEnabled = true
+                form.btnConfirm.isEnabled = true
+                form.btnPickAudio.text = "Chọn file Audio tải lên Cloudinary"
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,9 +134,17 @@ class AdminListeningDetailActivity : AppCompatActivity() {
     private fun showQuestionDialog(index: Int?, question: AdminListeningQuestion?) {
         val form = DialogAdminListeningQuestionBinding.inflate(LayoutInflater.from(this))
         val dialog = dialog(form.root)
+        activeQuestionForm = form
+        dialog.setOnDismissListener {
+            if (activeQuestionForm === form) activeQuestionForm = null
+        }
+
         form.tvDialogTitle.text = if (question == null) "Thêm câu" else "Sửa câu ${question.number}"
         form.etAudio.setText(question?.audioUrl.orEmpty())
         form.etAnswer.setText(question?.answerText.orEmpty())
+        form.btnPickAudio.setOnClickListener {
+            pickAudioLauncher.launch("audio/*")
+        }
         form.btnCancel.setOnClickListener { dialog.dismiss() }
         form.btnConfirm.setOnClickListener {
             val answer = form.etAnswer.text?.toString()?.trim().orEmpty()
@@ -127,8 +168,8 @@ class AdminListeningDetailActivity : AppCompatActivity() {
         val dialog = dialog(form.root)
         form.tvDialogTitle.text = "Nhập câu từ JSON"
         form.titleBlock.isVisible = false
-        form.tvJsonHint.text = "JSON thay toàn bộ câu hiện có. Mỗi câu cần answerText và audioUrl."
-        form.etJson.hint = "[ { \"audioUrl\": \"assets/exams/nghe_01/cau_01.mp3\", \"answerText\": \"Please close the door.\" } ]"
+        form.tvJsonHint.text = "JSON thay toàn bộ câu hiện có. Mỗi câu cần answerText và audioUrl (URL Cloudinary)."
+        form.etJson.hint = "[ { \"audioUrl\": \"https://res.cloudinary.com/.../cau_01.mp3\", \"answerText\": \"Please close the door.\" } ]"
         form.btnConfirm.text = "Nhập"
         form.btnCancel.setOnClickListener { dialog.dismiss() }
         form.btnConfirm.setOnClickListener {

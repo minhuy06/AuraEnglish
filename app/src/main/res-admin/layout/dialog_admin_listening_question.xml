@@ -33,13 +33,22 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:background="@drawable/bg_admin_input"
-            android:hint="assets/exams/nghe_01/cau_01.mp3"
+            android:hint="https://res.cloudinary.com/... hoặc bấm Chọn file Audio"
             android:inputType="textUri"
             android:minHeight="44dp"
             android:paddingHorizontal="10dp"
             android:textColor="@color/admin_text_primary"
             android:textColorHint="@color/admin_text_placeholder"
             android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnPickAudio"
+            style="@style/Widget.AuraEnglish.AdminSoftButton"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="8dp"
+            android:text="Chọn file Audio tải lên Cloudinary"
+            android:textSize="12.5sp" />
 
         <TextView
             android:layout_width="match_parent"

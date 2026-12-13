@@ -43,6 +43,18 @@
                 android:textSize="11sp" />
 
             <TextView
+                android:id="@+id/btnEditMedia"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="2dp"
+                android:text="Ảnh/Audio"
+                android:textColor="@color/admin_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
                 android:id="@+id/btnDeleteQuestion"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

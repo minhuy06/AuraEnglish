@@ -645,6 +645,30 @@ class AdminExamShopRepository {
         }
     }
 
+    suspend fun updateQuestionMedia(
+        setId: String,
+        subExamId: String,
+        questionId: String,
+        imageUrl: String,
+        audioUrl: String
+    ): Result<Unit> {
+        return try {
+            subExamQuestionsCol(setId, subExamId)
+                .document(questionId)
+                .update(
+                    mapOf(
+                        "imageUrl" to imageUrl.trim(),
+                        "audioUrl" to audioUrl.trim(),
+                        "updatedAt" to Timestamp.now()
+                    )
+                )
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private suspend fun recalcSetTotals(setId: String) {
         val exams = subExamsCol(setId).get().await().documents
         val totalQuestions = exams.sumOf { (it.get("questionCount") as? Number)?.toInt() ?: 0 }

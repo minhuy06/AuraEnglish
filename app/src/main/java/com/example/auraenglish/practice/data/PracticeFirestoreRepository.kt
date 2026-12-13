@@ -783,29 +783,36 @@ class PracticeFirestoreRepository {
             val topicId = "${uid}_${savedWord.topic.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
             val topicRef = db.collection(FirestoreCollections.CUSTOM_TOPICS).document(topicId)
             val now = Timestamp.now()
-            topicRef.set(
+
+            val wordId = savedWord.word.lowercase().replace(Regex("[^a-z0-9]+"), "_")
+            val wordRef = topicRef.collection(FirestoreCollections.WORDS).document(wordId)
+            val alreadyExists = wordRef.get().await().exists()
+
+            val topicData = mutableMapOf<String, Any>(
+                "uid" to uid,
+                "name" to savedWord.topic,
+                "title" to savedWord.topic,
+                "updatedAt" to now
+            )
+            if (!alreadyExists) {
+                topicData["wordCount"] = FieldValue.increment(1)
+            }
+            topicRef.set(topicData, SetOptions.merge()).await()
+
+            wordRef.set(
                 mapOf(
-                    "uid" to uid,
-                    "title" to savedWord.topic,
-                    "updatedAt" to now
+                    "word" to savedWord.word,
+                    "phonetic" to savedWord.phonetic,
+                    "meaning" to savedWord.wordType,
+                    "wordType" to savedWord.wordType,
+                    "example" to "",
+                    "fromQuestion" to savedWord.fromQuestion,
+                    "isLearned" to false,
+                    "srsLevel" to 0,
+                    "addedAt" to now
                 ),
                 SetOptions.merge()
             ).await()
-
-            val wordId = savedWord.word.lowercase().replace(Regex("[^a-z0-9]+"), "_")
-            topicRef.collection(FirestoreCollections.WORDS)
-                .document(wordId)
-                .set(
-                    mapOf(
-                        "word" to savedWord.word,
-                        "phonetic" to savedWord.phonetic,
-                        "wordType" to savedWord.wordType,
-                        "fromQuestion" to savedWord.fromQuestion,
-                        "addedAt" to now
-                    ),
-                    SetOptions.merge()
-                )
-                .await()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

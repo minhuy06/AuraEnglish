@@ -13,6 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import com.bumptech.glide.Glide
 import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.media.ExamMediaHelper
@@ -249,18 +250,24 @@ class PracticePart5Activity : AppCompatActivity() {
         val hasImage = question.imageUrl.isNotBlank()
         binding.ivQuestionImage.isVisible = hasImage
         if (hasImage) {
-            binding.ivQuestionImage.setImageDrawable(null)
-            lifecycleScope.launch {
-                val bitmap = withContext(Dispatchers.IO) {
-                    ExamMediaHelper.loadBitmap(this@PracticePart5Activity, question.imageUrl)
-                }
-                if (currentNumber != question.number) return@launch
-                if (bitmap != null) {
-                    binding.ivQuestionImage.setImageBitmap(bitmap)
-                    binding.ivQuestionImage.isVisible = true
-                } else {
-                    binding.ivQuestionImage.isVisible = false
-                    Toast.makeText(this@PracticePart5Activity, "Không tải được ảnh câu hỏi", Toast.LENGTH_SHORT).show()
+            if (ExamMediaHelper.isRemoteUrl(question.imageUrl)) {
+                Glide.with(this)
+                    .load(question.imageUrl)
+                    .into(binding.ivQuestionImage)
+            } else {
+                binding.ivQuestionImage.setImageDrawable(null)
+                lifecycleScope.launch {
+                    val bitmap = withContext(Dispatchers.IO) {
+                        ExamMediaHelper.loadBitmap(this@PracticePart5Activity, question.imageUrl)
+                    }
+                    if (currentNumber != question.number) return@launch
+                    if (bitmap != null) {
+                        binding.ivQuestionImage.setImageBitmap(bitmap)
+                        binding.ivQuestionImage.isVisible = true
+                    } else {
+                        binding.ivQuestionImage.isVisible = false
+                        Toast.makeText(this@PracticePart5Activity, "Không tải được ảnh câu hỏi", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
         }
