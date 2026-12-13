@@ -13,7 +13,9 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
+import com.bumptech.glide.Glide
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityEditProfileBinding
 import com.example.auraenglish.practice.utils.gone
 import com.example.auraenglish.practice.utils.setOnClickDebounced
@@ -35,7 +37,10 @@ class EditProfileActivity : AppCompatActivity() {
     ) { uri: Uri? ->
         uri?.let {
             selectedAvatarUri = it.toString()
-            binding.imgEditAvatarPhoto.setImageURI(it)
+            Glide.with(this)
+                .load(it)
+                .circleCrop()
+                .into(binding.imgEditAvatarPhoto)
             binding.imgEditAvatarPhoto.visible()
         }
     }
@@ -53,6 +58,7 @@ class EditProfileActivity : AppCompatActivity() {
         observeViewModel()
         setupRealtimeErrorClearing()
         setupListeners()
+        viewModel.loadProfileFromFirebase()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -66,6 +72,10 @@ class EditProfileActivity : AppCompatActivity() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+
+        // Email đăng nhập Firebase Auth không đổi trực tiếp tại form này
+        edtEmail.isEnabled = false
+        edtEmail.alpha = 0.7f
 
         val goals = listOf(
             "Công việc / TOEIC",
@@ -85,6 +95,31 @@ class EditProfileActivity : AppCompatActivity() {
         viewModel.userProfile.observe(this) { profile ->
             bindProfile(profile)
         }
+        viewModel.actionState.observe(this) { state ->
+            when (state) {
+                is UiState.Idle -> Unit
+                is UiState.Loading -> {
+                    binding.btnSaveProfile.isEnabled = false
+                    binding.btnSaveProfile.text = "Đang lưu..."
+                    binding.btnChangeAvatar.isEnabled = false
+                }
+                is UiState.Success -> {
+                    binding.btnSaveProfile.isEnabled = true
+                    binding.btnSaveProfile.setText(R.string.profile_btn_save_changes)
+                    binding.btnChangeAvatar.isEnabled = true
+                    showToast(R.string.profile_toast_saved)
+                    viewModel.resetActionState()
+                    finish()
+                }
+                is UiState.Error -> {
+                    binding.btnSaveProfile.isEnabled = true
+                    binding.btnSaveProfile.setText(R.string.profile_btn_save_changes)
+                    binding.btnChangeAvatar.isEnabled = true
+                    showToast(state.message)
+                    viewModel.resetActionState()
+                }
+            }
+        }
     }
 
     private fun bindProfile(profile: UserProfileUiModel) = with(binding) {
@@ -97,11 +132,16 @@ class EditProfileActivity : AppCompatActivity() {
             edtPhone.setText(profile.phone)
             actvLearningGoal.setText(profile.learningGoal, false)
             hasSeededForm = true
+        } else if (edtEmail.text.isNullOrBlank() && profile.email.isNotBlank()) {
+            edtEmail.setText(profile.email)
         }
 
-        val uriStr = selectedAvatarUri ?: profile.avatarUriString
-        if (!uriStr.isNullOrBlank()) {
-            imgEditAvatarPhoto.setImageURI(uriStr.toUri())
+        val avatarSource = selectedAvatarUri ?: profile.avatarUriString
+        if (!avatarSource.isNullOrBlank()) {
+            Glide.with(this@EditProfileActivity)
+                .load(avatarSource)
+                .circleCrop()
+                .into(imgEditAvatarPhoto)
             imgEditAvatarPhoto.visible()
         } else {
             imgEditAvatarPhoto.gone()
@@ -127,14 +167,12 @@ class EditProfileActivity : AppCompatActivity() {
         btnSaveProfile.setOnClickDebounced {
             if (validateFormCumulatively()) {
                 viewModel.updateProfile(
+                    appContext = applicationContext,
                     fullName = edtFullName.text?.toString().orEmpty(),
-                    email = edtEmail.text?.toString().orEmpty(),
                     phone = edtPhone.text?.toString().orEmpty(),
                     learningGoal = actvLearningGoal.text?.toString().orEmpty(),
-                    avatarUri = selectedAvatarUri
+                    selectedAvatarUri = selectedAvatarUri?.toUri()
                 )
-                showToast(R.string.profile_toast_saved)
-                finish()
             }
         }
     }
@@ -148,13 +186,6 @@ class EditProfileActivity : AppCompatActivity() {
             tilFullName.error = nameRes.errorMessageRes?.let(::getString)
             isFormValid = false
             if (firstErrorView == null) firstErrorView = edtFullName
-        }
-
-        val emailRes = ProfileFormValidator.validateEmail(edtEmail.text?.toString())
-        if (!emailRes.isValid) {
-            tilEmail.error = emailRes.errorMessageRes?.let(::getString)
-            isFormValid = false
-            if (firstErrorView == null) firstErrorView = edtEmail
         }
 
         val phoneRes = ProfileFormValidator.validateVietnamPhone(edtPhone.text?.toString())
