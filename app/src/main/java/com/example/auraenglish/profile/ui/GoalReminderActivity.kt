@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityGoalReminderBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
@@ -22,6 +23,7 @@ class GoalReminderActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityGoalReminderBinding
     private val viewModel: ProfileViewModel by viewModels()
+    private var isBindingGoalState: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +34,7 @@ class GoalReminderActivity : AppCompatActivity() {
         setupViews()
         observeViewModel()
         setupListeners()
+        viewModel.loadProfileFromFirebase()
     }
 
     private fun setupViews() = with(binding) {
@@ -45,6 +48,28 @@ class GoalReminderActivity : AppCompatActivity() {
     private fun observeViewModel() {
         viewModel.goalConfig.observe(this) { config ->
             bindGoalState(config)
+        }
+        viewModel.actionState.observe(this) { state ->
+            when (state) {
+                is UiState.Idle -> Unit
+                is UiState.Loading -> {
+                    binding.btnSaveGoalSettings.isEnabled = false
+                    binding.btnSaveGoalSettings.text = "Đang lưu..."
+                }
+                is UiState.Success -> {
+                    binding.btnSaveGoalSettings.isEnabled = true
+                    binding.btnSaveGoalSettings.setText(R.string.profile_btn_save_goal)
+                    showToast(R.string.profile_toast_goal_saved)
+                    viewModel.resetActionState()
+                    finish()
+                }
+                is UiState.Error -> {
+                    binding.btnSaveGoalSettings.isEnabled = true
+                    binding.btnSaveGoalSettings.setText(R.string.profile_btn_save_goal)
+                    showToast(state.message)
+                    viewModel.resetActionState()
+                }
+            }
         }
     }
 
@@ -79,9 +104,11 @@ class GoalReminderActivity : AppCompatActivity() {
         tvGoal10Sub.setTextColor(if (is10) activeColor else normalColor)
 
         tvReminderTimeChip.text = config.reminderTime
+        isBindingGoalState = true
         if (swStreakProtection.isChecked != config.streakProtectionEnabled) {
             swStreakProtection.isChecked = config.streakProtectionEnabled
         }
+        isBindingGoalState = false
     }
 
     private fun setupListeners() = with(binding) {
@@ -97,13 +124,13 @@ class GoalReminderActivity : AppCompatActivity() {
         }
 
         swStreakProtection.setOnCheckedChangeListener { _, isChecked ->
-            viewModel.setStreakProtection(isChecked)
+            if (!isBindingGoalState) {
+                viewModel.setStreakProtection(isChecked)
+            }
         }
 
         btnSaveGoalSettings.setOnClickDebounced {
             viewModel.commitGoalConfig()
-            showToast(R.string.profile_toast_goal_saved)
-            finish()
         }
     }
 
