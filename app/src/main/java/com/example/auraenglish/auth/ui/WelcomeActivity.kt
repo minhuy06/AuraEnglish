@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import com.example.auraenglish.admin.ui.AdminCourseManageActivity
 import com.example.auraenglish.auth.AuthContract
 import com.example.auraenglish.auth.utils.AuthNavigator
 import com.example.auraenglish.auth.utils.applyAuthInsets
@@ -39,17 +38,10 @@ class WelcomeActivity : AppCompatActivity() {
     }
 
     private fun checkExistingSession() {
-        val sessionManager = SessionManager(this)
-        if (sessionManager.isLoggedIn() && sessionManager.isAdmin()) {
-            startActivity(
-                Intent(this, AdminCourseManageActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            )
-            finish()
+        if (!FirebaseProvider.isLoggedIn()) {
+            SessionManager(this).clearSession()
             return
         }
-
-        if (!FirebaseProvider.isLoggedIn()) return
 
         observeSessionProfile()
         viewModel.checkExistingSession()

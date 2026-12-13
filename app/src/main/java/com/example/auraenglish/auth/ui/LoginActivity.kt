@@ -2,12 +2,12 @@ package com.example.auraenglish.auth.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import com.example.auraenglish.R
-import com.example.auraenglish.admin.ui.AdminCourseManageActivity
 import com.example.auraenglish.auth.AuthContract
 import com.example.auraenglish.auth.data.AuthAccountData
 import com.example.auraenglish.auth.utils.AuthNavigator
@@ -17,10 +17,8 @@ import com.example.auraenglish.auth.utils.clearErrorWhenTyping
 import com.example.auraenglish.auth.utils.inputValue
 import com.example.auraenglish.auth.utils.showValidationError
 import com.example.auraenglish.auth.validator.AuthFormValidator
-import com.example.auraenglish.auth.validator.AuthValidationError
 import com.example.auraenglish.auth.viewmodel.AuthViewModel
 import com.example.auraenglish.core.model.UiState
-import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityAuthLoginBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
@@ -41,12 +39,14 @@ class LoginActivity : AppCompatActivity() {
             val account = task.getResult(ApiException::class.java)
             val idToken = account.idToken
             if (idToken.isNullOrBlank()) {
-                showToast("Không lấy được Google ID Token. Kiểm tra lại Web Client ID trong Firebase.")
+                Log.w(TAG, "Google Sign-In không trả về ID Token. Kiểm tra cấu hình OAuth Web Client trên Firebase.")
+                showToast("Đăng nhập Google không thành công. Vui lòng thử lại.")
             } else {
                 viewModel.loginWithGoogle(idToken)
             }
         } catch (e: ApiException) {
             if (e.statusCode != 12501) { // 12501 = người dùng tự bấm hủy chọn tài khoản
+                Log.w(TAG, "Google Sign-In thất bại với mã lỗi ${e.statusCode}", e)
                 showToast("Đăng nhập Google thất bại (mã ${e.statusCode}).")
             }
         }
@@ -85,7 +85,8 @@ class LoginActivity : AppCompatActivity() {
     private fun launchGoogleSignIn() {
         val webClientIdRes = resources.getIdentifier("default_web_client_id", "string", packageName)
         if (webClientIdRes == 0) {
-            showToast("Chưa cấu hình Google Sign-In trong google-services.json. Xem docs/GOOGLE_SIGNIN_AND_AUTH_GUIDE.md.")
+            Log.w(TAG, "Thiếu default_web_client_id trong google-services.json (cần thêm SHA-1 và bật Google Sign-In trên Firebase).")
+            showToast("Đăng nhập Google hiện chưa khả dụng. Vui lòng thử lại sau.")
             return
         }
         val webClientId = getString(webClientIdRes)
@@ -119,12 +120,18 @@ class LoginActivity : AppCompatActivity() {
 
         if (AuthAccountData.isAdminEmail(email)) {
             tilLoginEmail.error = null
-            if (password.isBlank()) {
-                tilLoginPassword.showValidationError(AuthValidationError.PASSWORD_REQUIRED)
+            val passwordError = AuthFormValidator.validateRequiredPassword(password)
+            tilLoginPassword.showValidationError(passwordError)
+            if (passwordError != null) {
+                edtLoginPassword.requestFocus()
             } else {
-                tilLoginPassword.error = getString(R.string.auth_admin_wrong_password)
+                val resolvedAdminEmail = if (email.contains("@")) {
+                    email
+                } else {
+                    AuthAccountData.ADMIN_ACCOUNT.email
+                }
+                viewModel.login(resolvedAdminEmail, password)
             }
-            edtLoginPassword.requestFocus()
             return@with
         }
 
@@ -173,5 +180,9 @@ class LoginActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    companion object {
+        private const val TAG = "LoginActivity"
     }
 }

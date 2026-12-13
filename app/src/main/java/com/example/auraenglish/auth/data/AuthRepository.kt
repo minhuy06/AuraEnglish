@@ -7,9 +7,11 @@ import com.example.auraenglish.core.model.UserProfile
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 import com.google.firebase.auth.FirebaseAuthInvalidUserException
+import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 import kotlin.random.Random
 
@@ -115,7 +117,15 @@ class AuthRepository {
                 auth.signInWithEmailAndPassword(adminEmail, adminPassword).await().user
             } catch (e: Exception) {
                 if (e is FirebaseAuthInvalidUserException || e is FirebaseAuthInvalidCredentialsException) {
-                    auth.createUserWithEmailAndPassword(adminEmail, adminPassword).await().user
+                    try {
+                        auth.createUserWithEmailAndPassword(adminEmail, adminPassword).await().user
+                    } catch (_: FirebaseAuthUserCollisionException) {
+                        return Result.failure(
+                            IllegalArgumentException(
+                                "Mật khẩu Admin mặc định không còn đúng. Nếu bạn đã đổi mật khẩu, hãy đăng nhập bằng mật khẩu mới."
+                            )
+                        )
+                    }
                 } else {
                     throw e
                 }
@@ -203,13 +213,14 @@ class AuthRepository {
                 return Result.success(null)
             }
 
-            usersCollection.document(firebaseUser.uid)
-                .update("isVerified", true)
-                .await()
-
             val profile = fetchOrCreateUserProfile(firebaseUser, isGoogleSignIn = false)
-                .copy(isVerified = true)
-            Result.success(profile)
+            if (profile.isLocked()) {
+                auth.signOut()
+                return Result.failure(AccountLockedException())
+            }
+            Result.success(profile.copy(isVerified = true))
+        } catch (e: AccountLockedException) {
+            Result.failure(e)
         } catch (e: Exception) {
             Result.failure(Exception(FirebaseErrorMapper.toUserMessage(e, "Không thể kiểm tra trạng thái xác minh.")))
         }
@@ -239,9 +250,7 @@ class AuthRepository {
         return try {
             val firebaseUser = auth.currentUser ?: return Result.success(null)
             firebaseUser.reload().await()
-            val snapshot = usersCollection.document(firebaseUser.uid).get().await()
-            val profile = snapshot.toObject(UserProfile::class.java)?.copy(uid = firebaseUser.uid)
-                ?: fetchOrCreateUserProfile(firebaseUser, isGoogleSignIn = false)
+            val profile = fetchOrCreateUserProfile(firebaseUser, isGoogleSignIn = false)
 
             if (profile.isLocked()) {
                 auth.signOut()
@@ -268,7 +277,7 @@ class AuthRepository {
             if (existing != null) {
                 val shouldVerify = firebaseUser.isEmailVerified || isGoogleSignIn
                 if (shouldVerify && !existing.isVerified) {
-                    docRef.update("isVerified", true).await()
+                    docRef.set(mapOf("isVerified" to true), SetOptions.merge()).await()
                     return existing.copy(isVerified = true)
                 }
                 return existing
