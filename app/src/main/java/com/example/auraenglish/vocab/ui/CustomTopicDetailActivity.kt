@@ -12,21 +12,26 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityCustomTopicDetailBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
 import com.example.auraenglish.practice.utils.visibleIf
 import com.example.auraenglish.vocab.adapter.VocabWordAdapter
 import com.example.auraenglish.vocab.data.VocabFilter
+import com.example.auraenglish.vocab.data.VocabWordUiModel
 import com.example.auraenglish.vocab.helper.VocabDialogHelper
+import com.example.auraenglish.vocab.helper.VocabTtsHelper
 import com.example.auraenglish.vocab.viewmodel.TopicDetailUiState
 import com.example.auraenglish.vocab.viewmodel.VocabViewModel
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class CustomTopicDetailActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityCustomTopicDetailBinding
     private val viewModel: VocabViewModel by viewModels()
     private lateinit var wordAdapter: VocabWordAdapter
+    private lateinit var ttsHelper: VocabTtsHelper
     private val topicId: String by lazy { intent.getStringExtra(EXTRA_TOPIC_ID).orEmpty() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,6 +45,10 @@ class CustomTopicDetailActivity : AppCompatActivity() {
             return
         }
 
+        ttsHelper = VocabTtsHelper(this) {
+            showToast("Thiết bị chưa hỗ trợ phát âm tiếng Anh.")
+        }
+
         setupViews()
         observeViewModel()
         setupListeners()
@@ -48,6 +57,20 @@ class CustomTopicDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.loadTopicDetail(topicId)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (::ttsHelper.isInitialized) {
+            ttsHelper.stop()
+        }
+    }
+
+    override fun onDestroy() {
+        if (::ttsHelper.isInitialized) {
+            ttsHelper.release()
+        }
+        super.onDestroy()
     }
 
     private fun setupViews() = with(binding) {
@@ -60,8 +83,11 @@ class CustomTopicDetailActivity : AppCompatActivity() {
         wordAdapter = VocabWordAdapter(
             onWordClick = { word -> viewModel.toggleWordLearned(word) },
             onSpeakClick = { word ->
-                showToast(getString(R.string.vocab_toast_speaking_format, word.word))
-            }
+                if (!ttsHelper.speak(word.word)) {
+                    showToast(getString(R.string.vocab_toast_speaking_format, word.word))
+                }
+            },
+            onWordLongClick = { word -> confirmDeleteWord(word) }
         )
 
         rvTopicWords.apply {
@@ -74,6 +100,27 @@ class CustomTopicDetailActivity : AppCompatActivity() {
     private fun observeViewModel() {
         viewModel.detailState.observe(this) { state ->
             bindDetailState(state)
+        }
+
+        viewModel.loadState.observe(this) { state ->
+            if (state is UiState.Error) {
+                showToast(state.message)
+                viewModel.resetLoadState()
+            }
+        }
+
+        viewModel.actionState.observe(this) { state ->
+            when (state) {
+                is UiState.Success -> {
+                    showToast(state.data)
+                    viewModel.resetActionState()
+                }
+                is UiState.Error -> {
+                    showToast(state.message)
+                    viewModel.resetActionState()
+                }
+                UiState.Idle, UiState.Loading -> Unit
+            }
         }
     }
 
@@ -118,7 +165,8 @@ class CustomTopicDetailActivity : AppCompatActivity() {
         tabFilterLearned.setOnClickListener { viewModel.setWordFilter(VocabFilter.LEARNED) }
 
         btnStudyNow.setOnClickDebounced {
-            val total = viewModel.detailState.value?.allCount ?: 0
+            val currentDetail = viewModel.detailState.value
+            val total = currentDetail?.allCount ?: 0
             if (total == 0) {
                 showToast(R.string.vocab_toast_no_words_to_study)
                 return@setOnClickDebounced
@@ -126,6 +174,7 @@ class CustomTopicDetailActivity : AppCompatActivity() {
             startActivity(
                 Intent(this@CustomTopicDetailActivity, FlashcardStudyActivity::class.java)
                     .putExtra(FlashcardStudyActivity.EXTRA_TOPIC_ID, topicId)
+                    .putExtra(FlashcardStudyActivity.EXTRA_TITLE, currentDetail?.topic?.name.orEmpty())
             )
         }
 
@@ -134,13 +183,26 @@ class CustomTopicDetailActivity : AppCompatActivity() {
             VocabDialogHelper.showAddWordDialog(
                 activity = this@CustomTopicDetailActivity,
                 defaultTopic = currentTopic,
-                onCreateNewTopic = { newName -> viewModel.createTopic(newName) },
+                availableTopicsProvider = { viewModel.allTopicsSnapshot() },
+                onCreateNewTopic = { newName, onCreated ->
+                    viewModel.createTopic(newName, onCreated)
+                },
                 onSaveWord = { targetTopicId, word, meaning, phonetic, posTag ->
                     viewModel.addWord(targetTopicId, word, meaning, phonetic, posTag)
-                    showToast(getString(R.string.vocab_toast_word_added, word))
                 }
             )
         }
+    }
+
+    private fun confirmDeleteWord(word: VocabWordUiModel) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Xóa từ vựng")
+            .setMessage("Bạn muốn xóa từ \"${word.word}\" khỏi chủ đề này?")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xóa") { _, _ ->
+                viewModel.deleteWord(word)
+            }
+            .show()
     }
 
     companion object {
