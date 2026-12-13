@@ -19,10 +19,10 @@ object VietQrConfig {
     const val BANK_ID = "MB"
 
     /** Số tài khoản nhận tiền */
-    const val ACCOUNT_NO = "0123456789"
+    const val ACCOUNT_NO = "0914428918"
 
     /** Tên chủ tài khoản hiển thị trên QR */
-    const val ACCOUNT_NAME = "AURA ENGLISH"
+    const val ACCOUNT_NAME = "PHAM DUY HUNG"
 
     /** compact2 | compact | qr_only | print */
     const val TEMPLATE = "compact2"
