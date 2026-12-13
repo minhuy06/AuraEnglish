@@ -14,7 +14,6 @@ import com.example.auraenglish.practice.utils.gone
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.visible
 import com.example.auraenglish.vocab.data.CustomTopicUiModel
-import com.example.auraenglish.vocab.data.VocabSessionStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 object VocabDialogHelper {
@@ -55,7 +54,8 @@ object VocabDialogHelper {
     fun showAddWordDialog(
         activity: Activity,
         defaultTopic: CustomTopicUiModel,
-        onCreateNewTopic: (String) -> CustomTopicUiModel,
+        availableTopicsProvider: () -> List<CustomTopicUiModel>,
+        onCreateNewTopic: (name: String, onCreated: (CustomTopicUiModel) -> Unit) -> Unit,
         onSaveWord: (topicId: String, word: String, meaning: String, phonetic: String, posTag: String) -> Unit
     ) {
         val binding = DialogVocabAddWordBinding.inflate(LayoutInflater.from(activity))
@@ -104,7 +104,7 @@ object VocabDialogHelper {
             }
 
             tvSelectedTopicDropdown.setOnClickListener {
-                val topics = VocabSessionStore.getTopics()
+                val topics = availableTopicsProvider().ifEmpty { listOf(selectedTopic) }
                 val names = topics.map { it.name }.toTypedArray()
                 MaterialAlertDialogBuilder(activity)
                     .setItems(names) { _, which ->
@@ -116,8 +116,12 @@ object VocabDialogHelper {
 
             btnInlineCreateTopic.setOnClickDebounced {
                 showCreateTopicDialog(activity) { newTopicName ->
-                    selectedTopic = onCreateNewTopic(newTopicName)
-                    tvSelectedTopicDropdown.text = selectedTopic.name
+                    onCreateNewTopic(newTopicName) { created ->
+                        if (dialog.isShowing && !activity.isFinishing) {
+                            selectedTopic = created
+                            tvSelectedTopicDropdown.text = created.name
+                        }
+                    }
                 }
             }
 

@@ -16,7 +16,8 @@ data class VocabWordUiModel(
     val meaning: String,
     val example: String,
     val emoji: String = "📘",
-    val isLearned: Boolean = false
+    val isLearned: Boolean = false,
+    val srsLevel: Int = 0
 )
 
 data class CustomTopicUiModel(
