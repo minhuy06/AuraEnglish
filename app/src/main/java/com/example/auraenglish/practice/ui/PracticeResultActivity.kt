@@ -16,6 +16,7 @@ import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityPracticeResultBinding
 import com.example.auraenglish.databinding.ItemPracticePartBinding
 import com.example.auraenglish.practice.data.ExamAttemptReview
+import com.example.auraenglish.dashboard.data.StudyProgressRepository
 import com.example.auraenglish.practice.data.PracticeExam
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
 import com.example.auraenglish.practice.data.PracticePart
@@ -29,6 +30,7 @@ class PracticeResultActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPracticeResultBinding
     private var exam: PracticeExam? = null
     private val repository = PracticeFirestoreRepository()
+    private val studyProgress = StudyProgressRepository()
     private var submitted = false
     private var attemptId: String = ""
     private var setId: String = ""
@@ -221,6 +223,12 @@ class PracticeResultActivity : AppCompatActivity() {
             )
             saved.onSuccess { result ->
                 attemptId = result.attemptId
+                studyProgress.recordLessonCompleted(
+                    uid = uid,
+                    courseId = null,
+                    lessonId = resolvedSet,
+                    studyMinutes = (PracticeSession.questions.size * 0.6).toInt().coerceAtLeast(1)
+                )
             }
             saved.onFailure {
                 Toast.makeText(

@@ -19,7 +19,7 @@ class DashboardCourseAdapter(
 
     object Diff : DiffUtil.ItemCallback<DashCourse>() {
         override fun areItemsTheSame(oldItem: DashCourse, newItem: DashCourse) =
-            oldItem.title == newItem.title
+            oldItem.id == newItem.id && oldItem.title == newItem.title
 
         override fun areContentsTheSame(oldItem: DashCourse, newItem: DashCourse) =
             oldItem == newItem
@@ -43,25 +43,30 @@ class DashboardCourseAdapter(
             root.setOnClickListener { onCourseClick(item) }
             val ctx = root.context
             tvTitle.text = item.title
-            tvMeta.text = if (item.topics > 0) {
-                ctx.getString(R.string.dash_meta_topics, item.topics, item.lessons)
-            } else {
-                ctx.getString(R.string.dash_meta_questions, item.total)
-            }
-            tvProgress.text = if (item.doneLabel) {
-                ctx.getString(R.string.dash_done_fmt, item.done, item.total)
-            } else {
-                ctx.getString(R.string.dash_progress_fmt, item.done, item.total)
+            tvMeta.text = ctx.getString(
+                R.string.dash_course_level_meta,
+                item.cefrLevel,
+                item.topics,
+                item.lessons
+            )
+            tvProgress.text = when {
+                item.locked -> ctx.getString(R.string.dash_course_locked, item.cefrLevel)
+                item.doneLabel -> ctx.getString(R.string.dash_done_fmt, item.done, item.total)
+                else -> ctx.getString(R.string.dash_progress_fmt, item.done, item.total)
             }
             accent.setBackgroundResource(item.accentRes)
             ivIcon.setImageResource(item.iconRes)
-            root.alpha = 0f
+            root.alpha = if (item.locked) 0.55f else 0f
             root.translationY = 10f
-            root.animate().alpha(1f).translationY(0f).setDuration(220).start()
+            root.animate()
+                .alpha(if (item.locked) 0.55f else 1f)
+                .translationY(0f)
+                .setDuration(220)
+                .start()
             progressFill.post {
                 val parentW = (progressFill.parent as android.view.View).width
-                val ratio = item.done / item.total.coerceAtLeast(1).toFloat()
-                val target = (parentW * ratio).toInt().coerceAtLeast(8)
+                val ratio = if (item.locked) 0f else item.done / item.total.coerceAtLeast(1).toFloat()
+                val target = (parentW * ratio).toInt().coerceAtLeast(if (item.locked) 0 else 8)
                 ValueAnimator.ofInt(0, target).apply {
                     duration = 420
                     interpolator = DecelerateInterpolator()

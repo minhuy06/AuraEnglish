@@ -76,6 +76,10 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".dashboard.ui.DashboardCategoryActivity" android:exported="false" />
         <activity android:name=".dashboard.ui.DashboardStoreActivity" android:exported="false" />
+        <activity
+            android:name=".dashboard.ui.DashboardCheckoutActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".practice.ui.PracticeExamListActivity"

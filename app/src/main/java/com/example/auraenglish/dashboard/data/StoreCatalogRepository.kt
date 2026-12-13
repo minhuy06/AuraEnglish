@@ -96,7 +96,8 @@ class StoreCatalogRepository {
                     title = exam.title,
                     meta = countText,
                     owned = exam.id in ownedIds,
-                    price = formatPrice(exam.price)
+                    price = formatPrice(exam.price),
+                    priceAmount = exam.price.coerceAtLeast(0L)
                 )
             }
     }

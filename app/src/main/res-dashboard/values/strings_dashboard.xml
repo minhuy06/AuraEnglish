@@ -2,9 +2,14 @@
 <resources>
     <string name="dash_greeting_name">Duy Hưng</string>
     <string name="dash_daily_goal">Mục tiêu hằng ngày</string>
-    <string name="dash_daily_progress">Hoàn thành 4/5 bài học hôm nay</string>
-    <string name="dash_daily_percent">80%</string>
-    <string name="dash_streak">Chuỗi 7 ngày liên tiếp!</string>
+    <string name="dash_daily_progress">Hoàn thành %1$d/%2$d bài học hôm nay</string>
+    <string name="dash_daily_percent">%1$d%%</string>
+    <string name="dash_streak">Chuỗi %1$d ngày liên tiếp!</string>
+    <string name="dash_streak_zero">Hãy hoàn thành 1 bài để bắt đầu chuỗi!</string>
+    <string name="dash_continue_empty_title">Chưa có khóa đang học</string>
+    <string name="dash_continue_empty_meta">Mở một khóa học để tiếp tục tại đây</string>
+    <string name="dash_course_locked">Đã khóa · %1$s</string>
+    <string name="dash_course_level_meta">%1$s • %2$d chủ đề • %3$d bài</string>
     <string name="dash_week_title">Lộ trình tuần này</string>
     <string name="dash_week_mon">T2</string>
     <string name="dash_week_tue">T3</string>
@@ -61,4 +66,11 @@
     <string name="dash_buy">Mua</string>
     <string name="dash_practice_cta">Vào luyện</string>
     <string name="dash_price_fmt">%1$sđ</string>
+    <string name="dash_checkout_title">Thanh toán VietQR</string>
+    <string name="dash_checkout_transfer">Nội dung CK: %1$s</string>
+    <string name="dash_checkout_amount">Số tiền: %1$sđ</string>
+    <string name="dash_checkout_bank">Chuyển khoản tới %1$s • %2$s</string>
+    <string name="dash_checkout_confirm">Tôi đã chuyển khoản</string>
+    <string name="dash_checkout_done">Đã mở khóa bộ đề</string>
+    <string name="dash_checkout_hint">Quét QR bằng app ngân hàng. Sau khi chuyển, bấm xác nhận bên dưới.</string>
 </resources>
