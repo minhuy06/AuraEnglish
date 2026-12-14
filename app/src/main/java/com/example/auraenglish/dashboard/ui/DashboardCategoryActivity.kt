@@ -15,6 +15,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
+import com.example.auraenglish.admin.repository.AdminCourseRepository
 import com.example.auraenglish.dashboard.adapter.DashboardCourseAdapter
 import com.example.auraenglish.dashboard.adapter.DashboardSectionAdapter
 import com.example.auraenglish.dashboard.data.CourseFilter
@@ -59,11 +60,13 @@ class DashboardCategoryActivity : AppCompatActivity() {
     private val practiceRepository = PracticeFirestoreRepository()
     private val listeningRepository = ListeningFirestoreRepository()
     private val grammarRepository = GrammarRepository()
+    private val adminCourseRepository by lazy { AdminCourseRepository(this) }
     private var practiceExams: List<PracticeExam> = emptyList()
     private var practiceLoaded = false
     private var practiceListener: ListenerRegistration? = null
     private var listeningExams: List<ListeningExam> = emptyList()
     private var listeningListener: ListenerRegistration? = null
+    private var vocabCourses: List<DashCourse> = emptyList()
     private var grammarCourses: List<DashCourse> = emptyList()
     private var filter = CourseFilter.ALL
     private var query = ""
@@ -96,11 +99,7 @@ class DashboardCategoryActivity : AppCompatActivity() {
                     startActivity(Intent(this, ListeningExamListActivity::class.java))
                 }
                 course.filter == CourseFilter.VOCAB -> {
-                    val topicId = if (course.title.contains("giao tiếp", ignoreCase = true)) {
-                        "t_comm"
-                    } else {
-                        "t_office"
-                    }
+                    val topicId = course.id.ifBlank { "t_office" }
                     startActivity(
                         Intent(this, FlashcardStudyActivity::class.java)
                             .putExtra(FlashcardStudyActivity.EXTRA_TOPIC_ID, topicId)
@@ -166,6 +165,7 @@ class DashboardCategoryActivity : AppCompatActivity() {
         selectChip(initialChip, chips.map { it.first })
         observePracticeExams()
         observeListeningExams()
+        loadVocabCourses()
         loadGrammarCourses()
         refresh(animate = false)
     }
@@ -193,9 +193,35 @@ class DashboardCategoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        loadVocabCourses()
         loadGrammarCourses()
         if (filter == CourseFilter.ALL || filter == CourseFilter.EXAM || filter == CourseFilter.LISTEN) {
             refresh(animate = false)
+        }
+    }
+
+    private fun loadVocabCourses() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        lifecycleScope.launch {
+            adminCourseRepository.loadPublishedVocabCourses(uid).onSuccess { summaries ->
+                vocabCourses = summaries.map { summary ->
+                    DashCourse(
+                        title = summary.title,
+                        topics = 0,
+                        lessons = summary.wordCount,
+                        done = summary.learnedCount,
+                        total = summary.wordCount,
+                        filter = CourseFilter.VOCAB,
+                        accentRes = R.drawable.bg_dash_skill_vocab,
+                        iconRes = R.drawable.ic_dash_vocab,
+                        doneLabel = false,
+                        id = summary.id
+                    )
+                }
+                if (filter == CourseFilter.ALL || filter == CourseFilter.VOCAB) {
+                    refresh(animate = false)
+                }
+            }
         }
     }
 
@@ -276,7 +302,13 @@ class DashboardCategoryActivity : AppCompatActivity() {
         val showListen = filter == CourseFilter.ALL || filter == CourseFilter.LISTEN
 
         val courses = if (showCourses) {
-            val baseCourses = DashboardSampleData.filteredCourses(filter, query)
+            val realVocab = if (filter == CourseFilter.ALL || filter == CourseFilter.VOCAB) {
+                vocabCourses.filter { item ->
+                    query.isBlank() || item.title.contains(query, ignoreCase = true)
+                }
+            } else {
+                emptyList()
+            }
             val realGrammar = if (filter == CourseFilter.ALL || filter == CourseFilter.GRAMMAR) {
                 grammarCourses.filter { item ->
                     query.isBlank() || item.title.contains(query, ignoreCase = true)
@@ -284,7 +316,7 @@ class DashboardCategoryActivity : AppCompatActivity() {
             } else {
                 emptyList()
             }
-            baseCourses + realGrammar
+            realVocab + realGrammar
         } else {
             emptyList()
         }

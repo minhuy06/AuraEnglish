@@ -33,6 +33,7 @@ class VocabRepository {
 
     private val db get() = FirebaseProvider.db
     private val topicsCol get() = db.collection(FirestoreCollections.CUSTOM_TOPICS)
+    private val coursesCol get() = db.collection(FirestoreCollections.COURSES)
     private val usersCol get() = db.collection(FirestoreCollections.USERS)
     private val scoreLogsCol get() = db.collection(FirestoreCollections.SCORE_LOGS)
 
@@ -168,7 +169,7 @@ class VocabRepository {
             val topicRef = topicsCol.document(topicId)
             val topicDoc = topicRef.get().await()
             if (!topicDoc.exists()) {
-                return Result.success(null)
+                return loadAdminVocabCourseWithWords(topicId)
             }
 
             val wordDocs = topicRef.collection(FirestoreCollections.WORDS)
@@ -332,9 +333,37 @@ class VocabRepository {
         learned: Boolean
     ): Result<Int> {
         return try {
-            requireUid()
+            val uid = requireUid()
             val topicRef = topicsCol.document(topicId)
             val wordRef = topicRef.collection(FirestoreCollections.WORDS).document(wordId)
+
+            // Nếu là khóa Từ vựng hệ thống do Admin tạo (`courses/{courseId}`), lưu tiến độ riêng của từng học viên
+            if (!topicRef.get().await().exists()) {
+                val courseRef = coursesCol.document(topicId)
+                if (courseRef.get().await().exists()) {
+                    val progressRef = usersCol.document(uid)
+                        .collection(COURSE_PROGRESS_SUBCOL)
+                        .document(topicId)
+                    db.runTransaction { tx ->
+                        val snap = tx.get(progressRef)
+                        val existing = (snap.get("learnedWordIds") as? List<*>)
+                            ?.mapNotNull { it?.toString() }
+                            ?.toMutableSet()
+                            ?: mutableSetOf()
+                        if (learned) existing.add(wordId) else existing.remove(wordId)
+                        tx.set(
+                            progressRef,
+                            mapOf(
+                                "learnedWordIds" to existing.toList(),
+                                "learnedCount" to existing.size,
+                                "updatedAt" to Timestamp.now()
+                            ),
+                            SetOptions.merge()
+                        )
+                    }.await()
+                    return Result.success(if (learned) 1 else 0)
+                }
+            }
 
             val newSrsLevel = db.runTransaction { tx ->
                 val wordSnap = tx.get(wordRef)
@@ -487,6 +516,48 @@ class VocabRepository {
         }
     }
 
+    private suspend fun loadAdminVocabCourseWithWords(courseId: String): Result<TopicDetailData?> {
+        val courseRef = coursesCol.document(courseId)
+        val courseDoc = courseRef.get().await()
+        if (!courseDoc.exists()) return Result.success(null)
+
+        val wordDocs = courseRef.collection(FirestoreCollections.WORDS)
+            .get()
+            .await()
+            .documents
+
+        val uid = FirebaseProvider.currentUid()
+        val learnedIds = if (!uid.isNullOrBlank()) {
+            runCatching {
+                val progressDoc = usersCol.document(uid)
+                    .collection(COURSE_PROGRESS_SUBCOL)
+                    .document(courseId)
+                    .get()
+                    .await()
+                (progressDoc.get("learnedWordIds") as? List<*>)
+                    ?.mapNotNull { it?.toString() }
+                    ?.toSet()
+                    ?: emptySet()
+            }.getOrDefault(emptySet())
+        } else {
+            emptySet()
+        }
+
+        val words = wordDocs
+            .sortedByDescending { doc ->
+                (doc.getTimestamp("addedAt") ?: doc.getTimestamp("createdAt"))?.seconds ?: 0L
+            }
+            .map { doc ->
+                mapWordDoc(courseId, doc).copy(isLearned = doc.id in learnedIds)
+            }
+
+        val topic = mapTopicDoc(courseDoc).copy(
+            wordCount = words.size,
+            learnedCount = words.count { it.isLearned }
+        )
+        return Result.success(TopicDetailData(topic = topic, words = words))
+    }
+
     private fun mapTopicDoc(doc: DocumentSnapshot): CustomTopicUiModel {
         val name = doc.getString("name")?.takeIf { it.isNotBlank() }
             ?: doc.getString("title")?.takeIf { it.isNotBlank() }
@@ -539,6 +610,7 @@ class VocabRepository {
 
     companion object {
         const val VOCAB_SESSION_POINTS = 30
+        private const val COURSE_PROGRESS_SUBCOL = "course_progress"
         private const val SCORE_SOURCE_VOCAB = "VOCAB"
         private const val DEFAULT_EMOJI = "📘"
         private const val DEFAULT_POS_TAG = "(n) Danh từ"

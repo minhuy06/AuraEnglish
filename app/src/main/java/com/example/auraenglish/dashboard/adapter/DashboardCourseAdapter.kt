@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.auraenglish.R
+import com.example.auraenglish.dashboard.data.CourseFilter
 import com.example.auraenglish.dashboard.data.DashCourse
 import com.example.auraenglish.databinding.ItemDashboardCourseBinding
 
@@ -47,15 +48,16 @@ class DashboardCourseAdapter(
             root.setOnClickListener { onCourseClick(item) }
             val ctx = root.context
             tvTitle.text = item.title
-            tvMeta.text = if (item.topics > 0) {
-                ctx.getString(R.string.dash_meta_topics, item.topics, item.lessons)
-            } else {
-                ctx.getString(R.string.dash_meta_questions, item.total)
+            tvMeta.text = when {
+                item.topics > 0 -> ctx.getString(R.string.dash_meta_topics, item.topics, item.lessons)
+                item.filter == CourseFilter.VOCAB -> ctx.getString(R.string.dash_meta_words, item.total)
+                else -> ctx.getString(R.string.dash_meta_questions, item.total)
             }
-            tvProgress.text = if (item.doneLabel) {
-                ctx.getString(R.string.dash_done_fmt, item.done, item.total)
-            } else {
-                ctx.getString(R.string.dash_progress_fmt, item.done, item.total)
+            tvProgress.text = when {
+                item.doneLabel -> ctx.getString(R.string.dash_done_fmt, item.done, item.total)
+                item.filter == CourseFilter.VOCAB && item.topics == 0 ->
+                    ctx.getString(R.string.dash_vocab_progress_fmt, item.done, item.total)
+                else -> ctx.getString(R.string.dash_progress_fmt, item.done, item.total)
             }
             accent.setBackgroundResource(item.accentRes)
             ivIcon.setImageResource(item.iconRes)

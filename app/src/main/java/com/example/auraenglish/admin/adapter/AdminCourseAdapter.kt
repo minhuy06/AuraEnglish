@@ -41,9 +41,7 @@ class AdminCourseAdapter(
             val ctx = root.context
             tvCourseSkillTag.text = item.skillTag
             tvCourseName.text = item.title
-            tvCourseStats.text = if (item.isPublished || item.skill == AdminCourseSkill.LISTEN) {
-                item.metaStats
-            } else {
+            tvCourseStats.text = item.metaStats.ifBlank {
                 ctx.getString(R.string.admin_course_unpublished_meta)
             }
 

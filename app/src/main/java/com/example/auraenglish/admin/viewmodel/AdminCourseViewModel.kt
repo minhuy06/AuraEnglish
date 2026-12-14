@@ -5,10 +5,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import com.example.auraenglish.admin.data.AdminCourseContentRepository
 import com.example.auraenglish.admin.data.AdminCourseSkill
-import com.example.auraenglish.admin.data.AdminCourseStore
 import com.example.auraenglish.admin.data.AdminCourseUiModel
+import com.example.auraenglish.admin.repository.AdminCourseRepository
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.launch
 
@@ -23,7 +22,8 @@ data class AdminCourseListState(
 
 class AdminCourseViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val listenRepository = AdminCourseContentRepository()
+    private val repository = AdminCourseRepository(application)
+
     private val _state = MutableLiveData<AdminCourseListState>()
     val state: LiveData<AdminCourseListState> = _state
 
@@ -32,17 +32,20 @@ class AdminCourseViewModel(application: Application) : AndroidViewModel(applicat
 
     private var activeFilter: AdminCourseSkill = AdminCourseSkill.ALL
     private var query: String = ""
-    private var listenCourses: List<AdminCourseUiModel> = emptyList()
+    private var allCourses: List<AdminCourseUiModel> = emptyList()
     private var listener: ListenerRegistration? = null
 
     init {
-        listener = listenRepository.observeListenCourses(
+        viewModelScope.launch {
+            repository.ensureStarterCoursesSynced()
+        }
+        listener = repository.observeAllCourses(
             onUpdate = { courses ->
-                listenCourses = courses
+                allCourses = courses
                 emitState()
             },
-            onError = { error ->
-                _toast.value = error.message ?: "Không tải được khóa luyện nghe"
+            onError = { message ->
+                _toast.value = message
                 emitState()
             }
         )
@@ -60,62 +63,73 @@ class AdminCourseViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun addCourse(title: String, skill: AdminCourseSkill, cefrLevel: String, metaStats: String) {
-        if (skill == AdminCourseSkill.LISTEN) {
-            viewModelScope.launch {
-                val result = listenRepository.createCourse(title, cefrLevel)
-                _toast.value = if (result.isSuccess) {
-                    "Đã thêm khóa nghe. Bấm Quản lý để thêm chủ đề."
-                } else {
-                    result.exceptionOrNull()?.message ?: "Không thêm được khóa nghe"
-                }
-            }
-            return
-        }
-        AdminCourseStore.addCourse(title, skill, cefrLevel, metaStats)
-        emitState()
-        _toast.value = "Đã thêm khóa \"$title\""
-    }
-
-    fun updateCourse(id: String, title: String, skill: AdminCourseSkill, cefrLevel: String, metaStats: String) {
-        val isListen = listenCourses.any { it.id == id }
-        if (skill == AdminCourseSkill.LISTEN || isListen) {
-            viewModelScope.launch {
-                when {
-                    skill == AdminCourseSkill.LISTEN && isListen ->
-                        listenRepository.updateCourse(id, title, cefrLevel)
-                    skill == AdminCourseSkill.LISTEN -> {
-                        AdminCourseStore.deleteCourse(id)
-                        listenRepository.createCourse(title, cefrLevel)
+        viewModelScope.launch {
+            val result = repository.createCourse(title, skill, cefrLevel, metaStats)
+            _toast.value = result.fold(
+                onSuccess = {
+                    when (skill) {
+                        AdminCourseSkill.LISTEN -> "Đã thêm khóa nghe \"$title\". Bấm Quản lý để thêm chủ đề."
+                        AdminCourseSkill.VOCAB -> "Đã thêm khóa từ vựng \"$title\". Bấm Quản lý từ vựng để thêm từ."
+                        AdminCourseSkill.GRAMMAR -> "Đã thêm khóa ngữ pháp \"$title\". Bấm Quản lý câu hỏi để thêm câu."
+                        AdminCourseSkill.ALL -> "Đã thêm khóa học \"$title\""
                     }
-                    else -> {
-                        listenRepository.deleteCourse(id)
-                        AdminCourseStore.addCourse(title, skill, cefrLevel, metaStats)
-                        emitState()
+                },
+                onFailure = { err -> err.message ?: "Không thể thêm khóa học mới." }
+            )
+        }
+    }
+
+    fun updateCourse(
+        course: AdminCourseUiModel,
+        title: String,
+        newSkill: AdminCourseSkill,
+        cefrLevel: String,
+        metaStats: String
+    ) {
+        viewModelScope.launch {
+            val result = repository.updateCourse(
+                courseId = course.id,
+                oldSkill = course.skill,
+                title = title,
+                newSkill = newSkill,
+                cefrLevel = cefrLevel,
+                metaStats = metaStats
+            )
+            _toast.value = result.fold(
+                onSuccess = { "Đã cập nhật khóa học \"$title\"" },
+                onFailure = { err -> err.message ?: "Không thể cập nhật khóa học." }
+            )
+        }
+    }
+
+    fun setPublished(course: AdminCourseUiModel, published: Boolean) {
+        viewModelScope.launch {
+            val result = repository.setPublished(course.id, course.skill, published)
+            _toast.value = result.fold(
+                onSuccess = {
+                    if (!published) {
+                        "Đã ẩn khóa học \"${course.title}\""
+                    } else if (course.skill == AdminCourseSkill.LISTEN) {
+                        "Đã xuất bản. Học viên sẽ thấy các bài nghe đã có câu."
+                    } else if (course.itemCount == 0) {
+                        "Đã xuất bản \"${course.title}\". Hãy thêm nội dung bên trong để học viên thấy khóa này."
+                    } else {
+                        "Đã xuất bản khóa học \"${course.title}\""
                     }
-                }
-            }
-            return
+                },
+                onFailure = { err -> err.message ?: "Không thể cập nhật trạng thái hiển thị." }
+            )
         }
-        AdminCourseStore.updateCourse(id, title, skill, cefrLevel, metaStats)
-        emitState()
     }
 
-    fun setPublished(id: String, published: Boolean) {
-        if (listenCourses.any { it.id == id }) {
-            viewModelScope.launch { listenRepository.setPublished(id, published) }
-            return
+    fun deleteCourse(course: AdminCourseUiModel) {
+        viewModelScope.launch {
+            val result = repository.deleteCourse(course.id, course.skill)
+            _toast.value = result.fold(
+                onSuccess = { "Đã xóa khóa học \"${course.title}\"" },
+                onFailure = { err -> err.message ?: "Không thể xóa khóa học." }
+            )
         }
-        AdminCourseStore.setPublished(id, published)
-        emitState()
-    }
-
-    fun deleteCourse(id: String) {
-        if (listenCourses.any { it.id == id }) {
-            viewModelScope.launch { listenRepository.deleteCourse(id) }
-            return
-        }
-        AdminCourseStore.deleteCourse(id)
-        emitState()
     }
 
     fun clearToast() {
@@ -123,9 +137,8 @@ class AdminCourseViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     private fun emitState() {
-        val all = listenCourses + AdminCourseStore.getAll().filter { it.skill != AdminCourseSkill.LISTEN }
         val q = query.trim()
-        val filtered = all.filter { item ->
+        val filtered = allCourses.filter { item ->
             val matchFilter = activeFilter == AdminCourseSkill.ALL || item.skill == activeFilter
             val matchQuery = q.isBlank() ||
                 item.title.contains(q, ignoreCase = true) ||
@@ -136,10 +149,10 @@ class AdminCourseViewModel(application: Application) : AndroidViewModel(applicat
         _state.value = AdminCourseListState(
             filter = activeFilter,
             courses = filtered,
-            allCount = all.size,
-            vocabCount = all.count { it.skill == AdminCourseSkill.VOCAB },
-            grammarCount = all.count { it.skill == AdminCourseSkill.GRAMMAR },
-            listenCount = all.count { it.skill == AdminCourseSkill.LISTEN }
+            allCount = allCourses.size,
+            vocabCount = allCourses.count { it.skill == AdminCourseSkill.VOCAB },
+            grammarCount = allCourses.count { it.skill == AdminCourseSkill.GRAMMAR },
+            listenCount = allCourses.count { it.skill == AdminCourseSkill.LISTEN }
         )
     }
 
