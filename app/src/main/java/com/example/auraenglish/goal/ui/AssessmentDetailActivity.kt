@@ -9,8 +9,11 @@ import com.example.auraenglish.auth.utils.applyAuthInsets
 import com.example.auraenglish.dashboard.ui.DashboardHomeActivity
 import com.example.auraenglish.databinding.ActivityAssessmentDetailBinding
 import com.example.auraenglish.goal.data.AssessmentSessionStore
+import com.example.auraenglish.practice.data.PracticeQuestion
+import com.example.auraenglish.practice.data.PracticeSession
 import com.example.auraenglish.practice.ui.PracticeAnswerReviewActivity
 import com.example.auraenglish.practice.utils.setOnClickDebounced
+import com.example.auraenglish.practice.utils.showToast
 
 class AssessmentDetailActivity : AppCompatActivity() {
 
@@ -40,7 +43,36 @@ class AssessmentDetailActivity : AppCompatActivity() {
         btnDetailBack.setOnClickListener { finish() }
 
         btnDetailReview.setOnClickDebounced {
-            // Can open answer review activity
+            val questions = AssessmentSessionStore.questions
+            if (questions.isEmpty()) {
+                showToast("Không có dữ liệu câu hỏi để xem lại")
+                return@setOnClickDebounced
+            }
+            PracticeSession.questions = questions.mapIndexed { index, q ->
+                val stemText = listOfNotNull(
+                    q.passage?.takeIf { it.isNotBlank() },
+                    q.question
+                ).joinToString("\n\n")
+                val correctLetter = listOf("A", "B", "C", "D").getOrNull(q.correctIndex).orEmpty()
+                val correctOption = q.options.getOrNull(q.correctIndex).orEmpty()
+                val explainText = buildString {
+                    append("Đáp án đúng: ")
+                    if (correctLetter.isNotBlank()) append("$correctLetter. ")
+                    append(correctOption)
+                    q.audioScript?.takeIf { it.isNotBlank() }?.let { script ->
+                        append("\n\nTranscript: $script")
+                    }
+                }
+                PracticeQuestion(
+                    number = q.number.takeIf { it > 0 } ?: (index + 1),
+                    tag = "${q.type.name} • ${q.cefrLevel}",
+                    stem = stemText,
+                    options = q.options,
+                    correctIndex = q.correctIndex,
+                    explanation = explainText,
+                    userAnswerIndex = AssessmentSessionStore.userAnswers[q.id]
+                )
+            }.toMutableList()
             startActivity(Intent(this@AssessmentDetailActivity, PracticeAnswerReviewActivity::class.java))
         }
 
