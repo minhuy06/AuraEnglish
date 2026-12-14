@@ -24,6 +24,8 @@ data class AdminStudentUiModel(
     val streakDays: Int,
     val lastActive: String,
     val joinedDate: String,
+    val cefrLevel: String = "A1",
+    val totalPoints: Long = 0L,
     val isAtRisk: Boolean = false,
     val isSuspended: Boolean = false
 ) {
@@ -41,6 +43,20 @@ data class AdminStudentUiModel(
             else -> AdminStudentStatus.ACTIVE
         }
 }
+
+data class AdminStudentAttemptItem(
+    val title: String,
+    val scoreText: String,
+    val dateText: String
+)
+
+data class AdminStudentDetail(
+    val student: AdminStudentUiModel,
+    val targetGoal: String,
+    val dailyGoalMinutes: Int,
+    val totalAttempts: Int,
+    val recentAttempts: List<AdminStudentAttemptItem>
+)
 
 object AdminStudentSampleData {
 
