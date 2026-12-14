@@ -14,14 +14,17 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityRoomLobbyBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
 import com.example.auraenglish.practice.utils.visibleIf
 import com.example.auraenglish.room.adapter.RoomMemberAdapter
-import com.example.auraenglish.room.data.RoomSessionStore
+import com.example.auraenglish.room.data.RoomSessionConfig
 import com.example.auraenglish.room.data.RoomTopic
 import com.example.auraenglish.room.helper.RoomInviteDialogHelper
+import com.example.auraenglish.room.repository.RoomRepository
+import com.example.auraenglish.room.viewmodel.RoomLobbyEvent
 import com.example.auraenglish.room.viewmodel.RoomViewModel
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -29,14 +32,12 @@ class RoomLobbyActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityRoomLobbyBinding
     private val viewModel: RoomViewModel by viewModels()
+    private var roomCode: String = ""
 
     private val memberAdapter by lazy {
         RoomMemberAdapter(
             onEmptySlotClick = { openInviteDialog() },
-            onKickClick = { member ->
-                viewModel.removeMember(member.id)
-                showToast(getString(R.string.room_toast_removed_fmt, member.name))
-            }
+            onKickClick = { member -> viewModel.removeMember(member) }
         )
     }
 
@@ -46,18 +47,32 @@ class RoomLobbyActivity : AppCompatActivity() {
         binding = ActivityRoomLobbyBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        roomCode = intent.getStringExtra(EXTRA_ROOM_CODE).orEmpty().trim().uppercase()
+        if (roomCode.isBlank()) {
+            showToast("Không tìm thấy mã phòng thi.")
+            finish()
+            return
+        }
+
         setupInsets()
         setupRecyclerView()
-        bindRoomInfo()
         observeViewModel()
         setupListeners()
         registerBackHandler()
+
+        binding.tvLobbyRoomCode.text = roomCode
+        viewModel.startObservingLobby(roomCode)
     }
 
-    override fun onResume() {
-        super.onResume()
-        bindRoomInfo()
-        viewModel.refreshLobby()
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val incomingCode = intent.getStringExtra(EXTRA_ROOM_CODE).orEmpty().trim().uppercase()
+        if (incomingCode.isNotBlank()) {
+            roomCode = incomingCode
+            binding.tvLobbyRoomCode.text = roomCode
+            viewModel.startObservingLobby(roomCode)
+        }
     }
 
     private fun setupInsets() = with(binding) {
@@ -83,8 +98,7 @@ class RoomLobbyActivity : AppCompatActivity() {
         adapter = memberAdapter
     }
 
-    private fun bindRoomInfo() = with(binding) {
-        val room = RoomSessionStore.currentRoom
+    private fun bindRoomInfo(room: RoomSessionConfig) = with(binding) {
         tvLobbyRoomName.text = room.roomName
         tvLobbyTopicBadge.setText(
             when (room.topic) {
@@ -100,6 +114,10 @@ class RoomLobbyActivity : AppCompatActivity() {
     }
 
     private fun observeViewModel() = with(binding) {
+        viewModel.roomConfig.observe(this@RoomLobbyActivity) { room ->
+            bindRoomInfo(room)
+        }
+
         viewModel.lobbySlots.observe(this@RoomLobbyActivity) { slots ->
             memberAdapter.submitList(slots)
         }
@@ -112,12 +130,53 @@ class RoomLobbyActivity : AppCompatActivity() {
             updateRoleControls()
         }
 
-        viewModel.isCurrentUserHost.observe(this@RoomLobbyActivity) {
+        viewModel.isCurrentUserHost.observe(this@RoomLobbyActivity) { isHost ->
+            memberAdapter.updateViewerIsHost(isHost)
             updateRoleControls()
         }
 
         viewModel.isCurrentUserReady.observe(this@RoomLobbyActivity) {
             updateRoleControls()
+        }
+
+        viewModel.lobbyEvent.observe(this@RoomLobbyActivity) { event ->
+            when (event) {
+                is RoomLobbyEvent.NavigateToExam -> {
+                    viewModel.consumeLobbyEvent()
+                    startActivity(
+                        Intent(this@RoomLobbyActivity, RoomExamActivity::class.java)
+                            .putExtra(RoomExamActivity.EXTRA_ROOM_CODE, event.roomCode)
+                    )
+                    finish()
+                }
+                is RoomLobbyEvent.RoomClosedOrKicked -> {
+                    viewModel.consumeLobbyEvent()
+                    showToast(event.message)
+                    finish()
+                }
+                null -> Unit
+            }
+        }
+
+        viewModel.actionState.observe(this@RoomLobbyActivity) { state ->
+            when (state) {
+                is UiState.Loading -> {
+                    btnStartRoomExam.isEnabled = false
+                }
+                is UiState.Success -> {
+                    btnStartRoomExam.isEnabled = true
+                    showToast(state.data)
+                    viewModel.resetActionState()
+                }
+                is UiState.Error -> {
+                    btnStartRoomExam.isEnabled = true
+                    showToast(state.message)
+                    viewModel.resetActionState()
+                }
+                UiState.Idle -> {
+                    btnStartRoomExam.isEnabled = true
+                }
+            }
         }
     }
 
@@ -161,7 +220,7 @@ class RoomLobbyActivity : AppCompatActivity() {
         btnLeaveRoom.setOnClickDebounced { confirmLeaveRoom() }
 
         btnCopyRoomCode.setOnClickDebounced {
-            val code = RoomSessionStore.currentRoom.code
+            val code = viewModel.roomConfig.value?.code ?: roomCode
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val clip = ClipData.newPlainText(getString(R.string.room_lobby_code_label), code)
             clipboard.setPrimaryClip(clip)
@@ -171,18 +230,14 @@ class RoomLobbyActivity : AppCompatActivity() {
         btnInviteMember.setOnClickDebounced { openInviteDialog() }
 
         btnStartRoomExam.setOnClickDebounced {
-            if (RoomSessionStore.isCurrentUserHost()) {
+            if (viewModel.isCurrentUserHost.value == true) {
                 if (!viewModel.canHostStartExam()) {
                     showToast(R.string.room_lobby_wait_all_ready_toast)
                     return@setOnClickDebounced
                 }
-                startActivity(Intent(this@RoomLobbyActivity, RoomExamActivity::class.java))
+                viewModel.startExamAsHost()
             } else {
-                val nowReady = viewModel.toggleCurrentUserReady()
-                showToast(
-                    if (nowReady) R.string.room_lobby_ready_toast
-                    else R.string.room_lobby_unready_toast
-                )
+                viewModel.toggleCurrentUserReady()
             }
         }
     }
@@ -199,17 +254,21 @@ class RoomLobbyActivity : AppCompatActivity() {
     }
 
     private fun openInviteDialog() {
-        if (!RoomSessionStore.isCurrentUserHost()) return
-        val remainingSlots = RoomSessionStore.MAX_MEMBERS - RoomSessionStore.members.size
+        if (viewModel.isCurrentUserHost.value != true) return
+        val currentCount = viewModel.memberCount.value ?: 0
+        val remainingSlots = RoomRepository.MAX_MEMBERS - currentCount
         if (remainingSlots <= 0) {
             showToast(R.string.room_lobby_room_full)
             return
         }
+        val code = viewModel.roomConfig.value?.code ?: roomCode
         RoomInviteDialogHelper.showInviteDialog(
             activity = this,
-            roomCode = RoomSessionStore.currentRoom.code,
+            roomCode = code,
             remainingSlots = remainingSlots,
-            onInviteSubmit = { rawName -> viewModel.inviteMember(rawName) },
+            onInviteSubmit = { rawName, onResult ->
+                viewModel.inviteMember(rawName, onResult)
+            },
             onInvitedSuccess = { member ->
                 showToast(getString(R.string.room_toast_invited_fmt, member.name))
             }
@@ -217,17 +276,27 @@ class RoomLobbyActivity : AppCompatActivity() {
     }
 
     private fun confirmLeaveRoom() {
-        val roomCode = RoomSessionStore.currentRoom.code
-        val messageRes = if (RoomSessionStore.isCurrentUserHost()) {
+        val code = viewModel.roomConfig.value?.code ?: roomCode
+        val messageRes = if (viewModel.isCurrentUserHost.value == true) {
             R.string.room_lobby_leave_msg
         } else {
             R.string.room_lobby_leave_msg_guest
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.room_lobby_leave_title)
-            .setMessage(getString(messageRes, roomCode))
-            .setPositiveButton(R.string.room_lobby_btn_leave) { _, _ -> finish() }
+            .setMessage(getString(messageRes, code))
+            .setPositiveButton(R.string.room_lobby_btn_leave) { _, _ ->
+                viewModel.leaveRoom {
+                    if (!isFinishing && !isDestroyed) {
+                        finish()
+                    }
+                }
+            }
             .setNegativeButton(R.string.room_invite_btn_cancel, null)
             .show()
+    }
+
+    companion object {
+        const val EXTRA_ROOM_CODE = "extra_room_code"
     }
 }

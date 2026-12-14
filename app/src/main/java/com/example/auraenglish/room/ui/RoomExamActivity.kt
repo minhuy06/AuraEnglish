@@ -13,11 +13,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityRoomExamBinding
 import com.example.auraenglish.practice.helper.PracticeConfirmHelper
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
-import com.example.auraenglish.room.data.RoomSessionStore
+import com.example.auraenglish.room.data.RoomSessionConfig
 import com.example.auraenglish.room.viewmodel.RoomExamUiState
 import com.example.auraenglish.room.viewmodel.RoomViewModel
 import java.util.Locale
@@ -27,11 +28,14 @@ class RoomExamActivity : AppCompatActivity() {
     private lateinit var binding: ActivityRoomExamBinding
     private val viewModel: RoomViewModel by viewModels()
 
-    private val totalDurationMillis: Long by lazy {
-        RoomSessionStore.currentRoom.durationMinutes.coerceAtLeast(1) * 60_000L
+    private val roomCode: String by lazy {
+        intent.getStringExtra(EXTRA_ROOM_CODE).orEmpty().trim().uppercase()
     }
-    private var remainingMillis: Long = 0L
+
+    private var totalDurationMillis: Long = 5 * 60_000L
+    private var remainingMillis: Long = -1L
     private var countDownTimer: CountDownTimer? = null
+    private var hasStartedTimer: Boolean = false
     private var hasSubmitted: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,21 +44,26 @@ class RoomExamActivity : AppCompatActivity() {
         binding = ActivityRoomExamBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        if (savedInstanceState == null || viewModel.examState.value == null) {
-            viewModel.startExam()
+        if (roomCode.isBlank()) {
+            showToast("Thiếu mã phòng thi.")
+            finish()
+            return
         }
-        remainingMillis = savedInstanceState?.getLong(KEY_REMAINING_MILLIS, totalDurationMillis)
-            ?: totalDurationMillis
+
+        remainingMillis = savedInstanceState?.getLong(KEY_REMAINING_MILLIS, -1L) ?: -1L
 
         setupViews()
         observeViewModel()
         setupListeners()
-        startTimer(remainingMillis)
+
+        viewModel.loadExamRoom(roomCode)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putLong(KEY_REMAINING_MILLIS, remainingMillis)
+        if (remainingMillis >= 0L) {
+            outState.putLong(KEY_REMAINING_MILLIS, remainingMillis)
+        }
     }
 
     override fun onDestroy() {
@@ -75,20 +84,82 @@ class RoomExamActivity : AppCompatActivity() {
             )
             insets
         }
-
-        val room = RoomSessionStore.currentRoom
-        tvRoomExamHeader.text = getString(R.string.room_exam_header_fmt, room.code, room.topic.label)
-        tvRoomExamLiveStatus.text = getString(
-            R.string.room_exam_live_status_fmt,
-            RoomSessionStore.members.size
-        )
-        tvRoomExamTimer.text = formatTimer(remainingMillis)
+        setExamControlsEnabled(false)
     }
 
     private fun observeViewModel() {
+        viewModel.examRoomState.observe(this) { state ->
+            when (state) {
+                is UiState.Loading -> setExamControlsEnabled(false)
+                is UiState.Success -> bindRoomConfig(state.data)
+                is UiState.Error -> {
+                    showToast(state.message)
+                    finish()
+                }
+                UiState.Idle -> Unit
+            }
+        }
+
+        viewModel.memberCount.observe(this) { count ->
+            binding.tvRoomExamLiveStatus.text = getString(
+                R.string.room_exam_live_status_fmt,
+                count.coerceAtLeast(1)
+            )
+        }
+
         viewModel.examState.observe(this) { state ->
             bindExamState(state)
         }
+
+        viewModel.submitState.observe(this) { state ->
+            when (state) {
+                is UiState.Loading -> setExamControlsEnabled(false)
+                is UiState.Success -> {
+                    val xpBonus = state.data
+                    viewModel.resetSubmitState()
+                    startActivity(
+                        Intent(this, RoomRankingActivity::class.java)
+                            .putExtra(RoomRankingActivity.EXTRA_ROOM_CODE, roomCode)
+                            .putExtra(RoomRankingActivity.EXTRA_XP_BONUS, xpBonus)
+                    )
+                    finish()
+                }
+                is UiState.Error -> {
+                    hasSubmitted = false
+                    setExamControlsEnabled(true)
+                    showToast(state.message)
+                    viewModel.resetSubmitState()
+                }
+                UiState.Idle -> Unit
+            }
+        }
+    }
+
+    private fun bindRoomConfig(room: RoomSessionConfig) = with(binding) {
+        totalDurationMillis = room.durationMinutes.coerceAtLeast(1) * 60_000L
+        if (remainingMillis < 0L) {
+            remainingMillis = totalDurationMillis
+        }
+
+        tvRoomExamHeader.text = getString(R.string.room_exam_header_fmt, room.code, room.topic.label)
+        tvRoomExamTimer.text = formatTimer(remainingMillis)
+        setExamControlsEnabled(true)
+
+        if (!hasStartedTimer) {
+            hasStartedTimer = true
+            startTimer(remainingMillis)
+        }
+    }
+
+    private fun setExamControlsEnabled(enabled: Boolean) = with(binding) {
+        roomOptA.isEnabled = enabled
+        roomOptB.isEnabled = enabled
+        roomOptC.isEnabled = enabled
+        roomOptD.isEnabled = enabled
+        btnRoomNextOrSubmit.isEnabled = enabled
+        val isFirst = viewModel.examState.value?.isFirst ?: true
+        btnRoomPrevQuestion.isEnabled = enabled && !isFirst
+        btnRoomPrevQuestion.alpha = if (enabled && !isFirst) 1f else 0.5f
     }
 
     private fun bindExamState(state: RoomExamUiState) = with(binding) {
@@ -123,8 +194,9 @@ class RoomExamActivity : AppCompatActivity() {
         btnRoomNextOrSubmit.setText(
             if (state.isLast) R.string.grammar_btn_submit else R.string.grammar_btn_next
         )
-        btnRoomPrevQuestion.isEnabled = !state.isFirst
-        btnRoomPrevQuestion.alpha = if (state.isFirst) 0.5f else 1f
+        val isBusy = viewModel.submitState.value is UiState.Loading
+        btnRoomPrevQuestion.isEnabled = !isBusy && !state.isFirst
+        btnRoomPrevQuestion.alpha = if (!isBusy && !state.isFirst) 1f else 0.5f
     }
 
     private fun styleOption(container: LinearLayout, letter: TextView, isSelected: Boolean) {
@@ -181,7 +253,13 @@ class RoomExamActivity : AppCompatActivity() {
 
     private fun confirmExitExam() {
         PracticeConfirmHelper.showExitExam(this) {
-            finish()
+            countDownTimer?.cancel()
+            countDownTimer = null
+            viewModel.leaveRoom {
+                if (!isFinishing && !isDestroyed) {
+                    finish()
+                }
+            }
         }
     }
 
@@ -218,12 +296,10 @@ class RoomExamActivity : AppCompatActivity() {
         countDownTimer?.cancel()
         countDownTimer = null
 
-        val elapsedSeconds = ((totalDurationMillis - remainingMillis) / 1000L)
+        val elapsedSeconds = ((totalDurationMillis - remainingMillis.coerceAtLeast(0L)) / 1000L)
             .toInt()
             .coerceAtLeast(1)
-        RoomSessionStore.finishExamAndBuildRankings(elapsedSeconds)
-        startActivity(Intent(this, RoomRankingActivity::class.java))
-        finish()
+        viewModel.submitRoomExam(elapsedSeconds)
     }
 
     private fun formatTimer(millis: Long): String {
@@ -234,6 +310,7 @@ class RoomExamActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_ROOM_CODE = "extra_room_code"
         private const val KEY_REMAINING_MILLIS = "room_exam_remaining_millis"
         private const val TIMER_INTERVAL_MS = 1000L
     }

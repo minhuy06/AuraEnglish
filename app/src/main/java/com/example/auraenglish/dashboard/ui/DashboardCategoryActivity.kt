@@ -18,8 +18,10 @@ import com.example.auraenglish.R
 import com.example.auraenglish.dashboard.adapter.DashboardCourseAdapter
 import com.example.auraenglish.dashboard.adapter.DashboardSectionAdapter
 import com.example.auraenglish.dashboard.data.CourseFilter
+import com.example.auraenglish.dashboard.data.DashCourse
 import com.example.auraenglish.dashboard.data.DashboardSampleData
 import com.example.auraenglish.databinding.ActivityDashboardCategoryBinding
+import com.example.auraenglish.grammar.repository.GrammarRepository
 import com.example.auraenglish.grammar.ui.GrammarQuizActivity
 import com.example.auraenglish.listening.adapter.ListeningExamAdapter
 import com.example.auraenglish.listening.data.ListeningExam
@@ -56,11 +58,13 @@ class DashboardCategoryActivity : AppCompatActivity() {
     private lateinit var listAdapter: ConcatAdapter
     private val practiceRepository = PracticeFirestoreRepository()
     private val listeningRepository = ListeningFirestoreRepository()
+    private val grammarRepository = GrammarRepository()
     private var practiceExams: List<PracticeExam> = emptyList()
     private var practiceLoaded = false
     private var practiceListener: ListenerRegistration? = null
     private var listeningExams: List<ListeningExam> = emptyList()
     private var listeningListener: ListenerRegistration? = null
+    private var grammarCourses: List<DashCourse> = emptyList()
     private var filter = CourseFilter.ALL
     private var query = ""
 
@@ -83,7 +87,10 @@ class DashboardCategoryActivity : AppCompatActivity() {
         courseAdapter = DashboardCourseAdapter { course ->
             when {
                 course.filter == CourseFilter.GRAMMAR -> {
-                    startActivity(Intent(this, GrammarQuizActivity::class.java))
+                    startActivity(
+                        Intent(this, GrammarQuizActivity::class.java)
+                            .putExtra(GrammarQuizActivity.EXTRA_EXAM_ID, course.id)
+                    )
                 }
                 course.iconRes == R.drawable.ic_dash_listen -> {
                     startActivity(Intent(this, ListeningExamListActivity::class.java))
@@ -159,6 +166,7 @@ class DashboardCategoryActivity : AppCompatActivity() {
         selectChip(initialChip, chips.map { it.first })
         observePracticeExams()
         observeListeningExams()
+        loadGrammarCourses()
         refresh(animate = false)
     }
 
@@ -185,8 +193,34 @@ class DashboardCategoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        loadGrammarCourses()
         if (filter == CourseFilter.ALL || filter == CourseFilter.EXAM || filter == CourseFilter.LISTEN) {
             refresh(animate = false)
+        }
+    }
+
+    private fun loadGrammarCourses() {
+        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        lifecycleScope.launch {
+            grammarRepository.loadGrammarCourseSummaries(uid).onSuccess { summaries ->
+                grammarCourses = summaries.map { summary ->
+                    DashCourse(
+                        title = summary.title,
+                        topics = 0,
+                        lessons = summary.questionCount,
+                        done = summary.bestScore,
+                        total = summary.questionCount,
+                        filter = CourseFilter.GRAMMAR,
+                        accentRes = R.drawable.bg_dash_skill_grammar,
+                        iconRes = R.drawable.ic_dash_grammar,
+                        doneLabel = true,
+                        id = summary.id
+                    )
+                }
+                if (filter == CourseFilter.ALL || filter == CourseFilter.GRAMMAR) {
+                    refresh(animate = false)
+                }
+            }
         }
     }
 
@@ -242,7 +276,15 @@ class DashboardCategoryActivity : AppCompatActivity() {
         val showListen = filter == CourseFilter.ALL || filter == CourseFilter.LISTEN
 
         val courses = if (showCourses) {
-            DashboardSampleData.filteredCourses(filter, query)
+            val baseCourses = DashboardSampleData.filteredCourses(filter, query)
+            val realGrammar = if (filter == CourseFilter.ALL || filter == CourseFilter.GRAMMAR) {
+                grammarCourses.filter { item ->
+                    query.isBlank() || item.title.contains(query, ignoreCase = true)
+                }
+            } else {
+                emptyList()
+            }
+            baseCourses + realGrammar
         } else {
             emptyList()
         }
