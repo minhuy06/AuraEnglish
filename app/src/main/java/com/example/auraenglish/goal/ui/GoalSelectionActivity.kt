@@ -61,18 +61,13 @@ class GoalSelectionActivity : AppCompatActivity() {
             updateSelectionUi()
         }
 
-        btnScoreOpt1.setOnClickListener {
-            selectedScoreIndex = 0
-            updateScoreAndDurationUi()
-        }
-        btnScoreOpt2.setOnClickListener {
-            selectedScoreIndex = 1
-            updateScoreAndDurationUi()
-        }
-        btnScoreOpt3.setOnClickListener {
-            selectedScoreIndex = 2
-            updateScoreAndDurationUi()
-        }
+        listOf(btnScoreOpt1, btnScoreOpt2, btnScoreOpt3, btnScoreOpt4, btnScoreOpt5, btnScoreOpt6)
+            .forEachIndexed { index, button ->
+                button.setOnClickListener {
+                    selectedScoreIndex = index
+                    updateScoreAndDurationUi()
+                }
+            }
 
         btnDuration10.setOnClickListener {
             selectedDailyMinutes = 10
@@ -113,14 +108,35 @@ class GoalSelectionActivity : AppCompatActivity() {
     }
 
     private fun scorePresetsForGoal(goalId: String): List<Pair<String, Int>> = when (goalId) {
-        "toeic" -> listOf("B1 (550+)" to 55, "B2 (700+)" to 70, "C1 (850+)" to 85)
-        "ielts" -> listOf("B1 (5.0+)" to 55, "B2 (6.5+)" to 70, "C1 (7.5+)" to 85)
-        else -> listOf("A2 (40+)" to 40, "B1 (55+)" to 55, "B2 (70+)" to 70)
+        "toeic" -> listOf(
+            "A1 (120+)" to 30,
+            "A2 (225+)" to 40,
+            "B1 (550+)" to 55,
+            "B2 (785+)" to 70,
+            "C1 (945+)" to 85,
+            "C2 (990)" to 95
+        )
+        "ielts" -> listOf(
+            "A1 (3.0)" to 30,
+            "A2 (3.5)" to 40,
+            "B1 (4.5+)" to 55,
+            "B2 (5.5+)" to 70,
+            "C1 (7.0+)" to 85,
+            "C2 (8.5+)" to 95
+        )
+        else -> listOf(
+            "A1 (<40)" to 30,
+            "A2 (40+)" to 40,
+            "B1 (55+)" to 55,
+            "B2 (70+)" to 70,
+            "C1 (85+)" to 85,
+            "C2 (95+)" to 95
+        )
     }
 
     private fun updateScoreAndDurationUi() = with(binding) {
         val scorePresets = scorePresetsForGoal(selectedGoalId)
-        val scoreViews = listOf(btnScoreOpt1, btnScoreOpt2, btnScoreOpt3)
+        val scoreViews = listOf(btnScoreOpt1, btnScoreOpt2, btnScoreOpt3, btnScoreOpt4, btnScoreOpt5, btnScoreOpt6)
         scoreViews.forEachIndexed { index, tv ->
             tv.text = scorePresets[index].first
             styleChip(tv, index == selectedScoreIndex)
