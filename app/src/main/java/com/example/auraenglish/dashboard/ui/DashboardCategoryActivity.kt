@@ -20,7 +20,6 @@ import com.example.auraenglish.dashboard.adapter.DashboardCourseAdapter
 import com.example.auraenglish.dashboard.adapter.DashboardSectionAdapter
 import com.example.auraenglish.dashboard.data.CourseFilter
 import com.example.auraenglish.dashboard.data.DashCourse
-import com.example.auraenglish.dashboard.data.DashboardSampleData
 import com.example.auraenglish.databinding.ActivityDashboardCategoryBinding
 import com.example.auraenglish.grammar.repository.GrammarRepository
 import com.example.auraenglish.grammar.ui.GrammarQuizActivity

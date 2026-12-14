@@ -39,7 +39,7 @@
                     android:background="@drawable/bg_dash_avatar"
                     android:fontFamily="@font/dash_body"
                     android:gravity="center"
-                    android:text="DH"
+                    android:text="HV"
                     android:textColor="@color/dash_primary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -222,6 +222,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvContinueTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/dash_body"

@@ -14,6 +14,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+scripts/cloudinary.local.env
+scripts/_test_upload.py
 
 # Local AI skill packs (install via CLI / copy into .cursor/skills)
 ui-ux-pro-max-skill-2.15.0/
