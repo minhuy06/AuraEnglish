@@ -1,5 +1,6 @@
 package com.example.auraenglish.room.adapter
 
+import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
@@ -13,13 +14,22 @@ import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.visible
 import com.example.auraenglish.practice.utils.visibleIf
 import com.example.auraenglish.room.data.RoomMemberUiModel
-import com.example.auraenglish.room.data.RoomSessionStore
 import com.example.auraenglish.room.data.RoomSlotItem
 
 class RoomMemberAdapter(
     private val onEmptySlotClick: () -> Unit,
     private val onKickClick: (RoomMemberUiModel) -> Unit
 ) : ListAdapter<RoomSlotItem, RoomMemberAdapter.SlotViewHolder>(DiffCallback) {
+
+    private var isViewerHost: Boolean = false
+
+    @SuppressLint("NotifyDataSetChanged")
+    fun updateViewerIsHost(isHost: Boolean) {
+        if (isViewerHost != isHost) {
+            isViewerHost = isHost
+            notifyDataSetChanged()
+        }
+    }
 
     private object DiffCallback : DiffUtil.ItemCallback<RoomSlotItem>() {
         override fun areItemsTheSame(oldItem: RoomSlotItem, newItem: RoomSlotItem): Boolean =
@@ -45,7 +55,7 @@ class RoomMemberAdapter(
     }
 
     override fun onBindViewHolder(holder: SlotViewHolder, position: Int) {
-        holder.bind(getItem(position))
+        holder.bind(getItem(position), isViewerHost)
     }
 
     class SlotViewHolder(
@@ -54,14 +64,14 @@ class RoomMemberAdapter(
         private val onKickClick: (RoomMemberUiModel) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(item: RoomSlotItem) = with(binding) {
+        fun bind(item: RoomSlotItem, isViewerHost: Boolean) = with(binding) {
             when (item) {
-                is RoomSlotItem.Filled -> bindFilled(item.member)
-                is RoomSlotItem.Empty -> bindEmpty()
+                is RoomSlotItem.Filled -> bindFilled(item.member, isViewerHost)
+                is RoomSlotItem.Empty -> bindEmpty(isViewerHost)
             }
         }
 
-        private fun bindFilled(member: RoomMemberUiModel) = with(binding) {
+        private fun bindFilled(member: RoomMemberUiModel, isViewerHost: Boolean) = with(binding) {
             val context = root.context
             cardMemberFilled.visible()
             tvEmptyMemberSlot.gone()
@@ -73,8 +83,6 @@ class RoomMemberAdapter(
             } else {
                 member.name
             }
-
-            val isViewerHost = RoomSessionStore.isCurrentUserHost()
 
             when {
                 member.isHost -> {
@@ -103,8 +111,7 @@ class RoomMemberAdapter(
             }
         }
 
-        private fun bindEmpty() = with(binding) {
-            val isViewerHost = RoomSessionStore.isCurrentUserHost()
+        private fun bindEmpty(isViewerHost: Boolean) = with(binding) {
             cardMemberFilled.gone()
             btnKickMember.setOnClickListener(null)
             tvEmptyMemberSlot.visible()

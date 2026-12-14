@@ -287,6 +287,63 @@
                         layout="@layout/item_admin_course_progress" />
                 </LinearLayout>
             </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_admin_card"
+                android:orientation="vertical"
+                android:padding="15dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/be_vietnam_pro_bold"
+                    android:text="Phân bố trình độ học viên"
+                    android:textColor="@color/admin_text_primary"
+                    android:textSize="13.5sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="@font/be_vietnam_pro_regular"
+                    android:text="Tỷ lệ học viên theo khung năng lực CEFR (A1–C2)"
+                    android:textColor="@color/admin_text_secondary"
+                    android:textSize="11sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical">
+
+                    <include
+                        android:id="@+id/cefrBarA1"
+                        layout="@layout/item_admin_activity_bar" />
+
+                    <include
+                        android:id="@+id/cefrBarA2"
+                        layout="@layout/item_admin_activity_bar" />
+
+                    <include
+                        android:id="@+id/cefrBarB1"
+                        layout="@layout/item_admin_activity_bar" />
+
+                    <include
+                        android:id="@+id/cefrBarB2"
+                        layout="@layout/item_admin_activity_bar" />
+
+                    <include
+                        android:id="@+id/cefrBarC1"
+                        layout="@layout/item_admin_activity_bar" />
+
+                    <include
+                        android:id="@+id/cefrBarC2"
+                        layout="@layout/item_admin_activity_bar" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

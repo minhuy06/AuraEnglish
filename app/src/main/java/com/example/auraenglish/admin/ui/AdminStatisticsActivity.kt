@@ -3,7 +3,9 @@ package com.example.auraenglish.admin.ui
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.os.Bundle
+import android.view.View
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.ColorRes
@@ -14,7 +16,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.auraenglish.R
 import com.example.auraenglish.admin.data.AdminActivityPoint
+import com.example.auraenglish.admin.data.AdminCefrDistribution
 import com.example.auraenglish.admin.data.AdminCoursePerformance
+import com.example.auraenglish.admin.data.AdminPermissionGuard
 import com.example.auraenglish.admin.data.AdminStatisticsPeriod
 import com.example.auraenglish.admin.data.AdminStatisticsUiModel
 import com.example.auraenglish.admin.helper.AdminNavHelper
@@ -36,9 +40,16 @@ class AdminStatisticsActivity : AppCompatActivity() {
     private val viewModel: AdminStatisticsViewModel by viewModels()
     private val locale = Locale.forLanguageTag("vi-VN")
     private val integerFormatter: NumberFormat by lazy { NumberFormat.getIntegerInstance(locale) }
+    private var lastShownError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!AdminPermissionGuard(this).isLocalAdmin()) {
+            Toast.makeText(this, "Bạn không có quyền truy cập trang thống kê Admin.", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+
         enableEdgeToEdge()
         binding = ActivityAdminStatisticsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -102,15 +113,41 @@ class AdminStatisticsActivity : AppCompatActivity() {
         chipStatsYear.setOnClickDebounced {
             viewModel.setPeriod(AdminStatisticsPeriod.YEAR)
         }
+        tvStatsLiveBadge.setOnClickDebounced {
+            viewModel.refresh()
+        }
     }
 
     private fun observeViewModel() {
         viewModel.state.observe(this) { state ->
+            if (state.isAccessDenied) {
+                Toast.makeText(
+                    this,
+                    state.errorMessage ?: "Tài khoản không có quyền Admin.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                finish()
+                return@observe
+            }
+
+            if (!state.errorMessage.isNullOrBlank() && state.errorMessage != lastShownError) {
+                lastShownError = state.errorMessage
+                Toast.makeText(this, state.errorMessage, Toast.LENGTH_SHORT).show()
+            } else if (state.errorMessage == null) {
+                lastShownError = null
+            }
+
             bindState(state)
         }
     }
 
     private fun bindState(state: AdminStatisticsUiModel) = with(binding) {
+        tvStatsLiveBadge.text = if (state.isLoading) {
+            "Đang tải..."
+        } else {
+            getString(R.string.admin_stats_live_badge)
+        }
+
         metricStudents.tvMetricValue.text = integerFormatter.format(state.totalStudents)
         bindTrend(metricStudents, state.totalStudentsChange)
 
@@ -121,7 +158,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
             R.string.admin_stats_percent_fmt,
             state.completionPercent
         )
-        bindTrend(metricCompletion, state.completionChange)
+        bindCompletionTrend(metricCompletion, state.completionChange, state.totalAttempts)
 
         val revenueMillions = String.format(locale, "%.1f", state.revenueVnd / 1_000_000.0)
         metricRevenue.tvMetricValue.text = getString(
@@ -133,6 +170,23 @@ class AdminStatisticsActivity : AppCompatActivity() {
         bindPeriod(state.period)
         bindActivity(state.activity)
         bindTopCourses(state.topCourses)
+        bindCefrDistribution(state.levelDistribution)
+    }
+
+    private fun bindCompletionTrend(
+        card: ItemAdminMetricBinding,
+        change: Double,
+        totalAttempts: Int
+    ) {
+        if (totalAttempts > 0 && change == 0.0) {
+            card.tvMetricTrend.text = "${integerFormatter.format(totalAttempts)} lượt thi"
+            card.tvMetricTrend.setTextColor(ContextCompat.getColor(this, R.color.admin_text_secondary))
+        } else {
+            bindTrend(card, change)
+            if (totalAttempts > 0) {
+                card.tvMetricTrend.text = "${card.tvMetricTrend.text} · ${integerFormatter.format(totalAttempts)} lượt"
+            }
+        }
     }
 
     private fun bindTrend(card: ItemAdminMetricBinding, change: Double) {
@@ -188,7 +242,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
 
         rows.forEachIndexed { index, row ->
             val point = points.getOrNull(index)
-            row.root.visibility = if (point == null) android.view.View.GONE else android.view.View.VISIBLE
+            row.root.visibility = if (point == null) View.GONE else View.VISIBLE
             if (point != null) bindActivityRow(row, point, maxValue)
         }
     }
@@ -211,7 +265,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
         )
         rows.forEachIndexed { index, row ->
             val course = courses.getOrNull(index)
-            row.root.visibility = if (course == null) android.view.View.GONE else android.view.View.VISIBLE
+            row.root.visibility = if (course == null) View.GONE else View.VISIBLE
             if (course != null) bindCourseRow(row, course)
         }
     }
@@ -230,5 +284,25 @@ class AdminStatisticsActivity : AppCompatActivity() {
             course.completionPercent
         )
         pbCourseProgress.progress = course.completionPercent
+    }
+
+    private fun bindCefrDistribution(levels: List<AdminCefrDistribution>) {
+        val rows = listOf(
+            binding.cefrBarA1,
+            binding.cefrBarA2,
+            binding.cefrBarB1,
+            binding.cefrBarB2,
+            binding.cefrBarC1,
+            binding.cefrBarC2
+        )
+        rows.forEachIndexed { index, row ->
+            val item = levels.getOrNull(index)
+            row.root.visibility = if (item == null) View.GONE else View.VISIBLE
+            if (item != null) {
+                row.tvActivityLabel.text = item.level
+                row.tvActivityValue.text = "${item.count} (${item.percent}%)"
+                row.pbActivity.progress = item.percent
+            }
+        }
     }
 }

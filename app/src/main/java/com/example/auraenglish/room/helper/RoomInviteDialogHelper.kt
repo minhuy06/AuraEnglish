@@ -22,7 +22,7 @@ object RoomInviteDialogHelper {
         activity: Activity,
         roomCode: String,
         remainingSlots: Int,
-        onInviteSubmit: (String) -> InviteResult,
+        onInviteSubmit: (username: String, onResult: (InviteResult) -> Unit) -> Unit,
         onInvitedSuccess: (RoomMemberUiModel) -> Unit
     ) {
         val binding = DialogRoomInviteBinding.inflate(LayoutInflater.from(activity))
@@ -49,20 +49,32 @@ object RoomInviteDialogHelper {
 
         binding.btnConfirmInvite.setOnClickDebounced {
             val rawText = binding.edtInviteUsername.text?.toString().orEmpty()
-            when (val result = onInviteSubmit(rawText)) {
-                is InviteResult.Failure -> {
-                    val errorRes = when (result.error) {
-                        InviteError.EMPTY -> R.string.room_err_invite_empty
-                        InviteError.DUPLICATE -> R.string.room_err_invite_duplicate
-                        InviteError.ROOM_FULL -> R.string.room_err_invite_full
-                    }
-                    binding.tvInviteError.text = activity.getString(errorRes)
-                    binding.tvInviteError.visible()
-                    binding.edtInviteUsername.requestFocus()
+            binding.btnConfirmInvite.isEnabled = false
+            binding.tvInviteError.gone()
+
+            onInviteSubmit(rawText) { result ->
+                if (activity.isFinishing || activity.isDestroyed || !dialog.isShowing) {
+                    return@onInviteSubmit
                 }
-                is InviteResult.Success -> {
-                    dialog.dismiss()
-                    onInvitedSuccess(result.member)
+                binding.btnConfirmInvite.isEnabled = true
+
+                when (result) {
+                    is InviteResult.Failure -> {
+                        val errorRes = when (result.error) {
+                            InviteError.EMPTY -> R.string.room_err_invite_empty
+                            InviteError.DUPLICATE -> R.string.room_err_invite_duplicate
+                            InviteError.ROOM_FULL -> R.string.room_err_invite_full
+                            InviteError.NOT_FOUND -> R.string.room_err_invite_not_found
+                            InviteError.NETWORK -> R.string.room_err_invite_network
+                        }
+                        binding.tvInviteError.text = activity.getString(errorRes)
+                        binding.tvInviteError.visible()
+                        binding.edtInviteUsername.requestFocus()
+                    }
+                    is InviteResult.Success -> {
+                        dialog.dismiss()
+                        onInvitedSuccess(result.member)
+                    }
                 }
             }
         }

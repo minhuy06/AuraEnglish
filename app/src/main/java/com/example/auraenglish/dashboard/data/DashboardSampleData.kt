@@ -15,7 +15,8 @@ data class DashCourse(
     val filter: CourseFilter,
     val accentRes: Int,
     val iconRes: Int,
-    val doneLabel: Boolean = false
+    val doneLabel: Boolean = false,
+    val id: String = ""
 )
 
 data class DashStoreItem(
@@ -29,13 +30,8 @@ data class DashStoreItem(
 
 object DashboardSampleData {
 
-    val courses = listOf(
-        DashCourse("Tiếng anh công sở", 6, 24, 12, 24, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab),
-        DashCourse("Ngữ pháp trọng tâm", 0, 40, 38, 40, CourseFilter.GRAMMAR, R.drawable.bg_dash_skill_grammar, R.drawable.ic_dash_grammar, doneLabel = true),
-        DashCourse("Từ vựng thông dụng", 15, 60, 10, 48, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab),
-        DashCourse("Từ vựng giao tiếp", 12, 48, 12, 48, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab)
-        // Luyện nghe lấy từ Firestore (khóa đã xuất bản) — không dùng khóa mẫu
-    )
+    // Toàn bộ khóa Từ vựng, Ngữ pháp, Luyện nghe đều lấy dữ liệu thật từ Cloud Firestore
+    val courses: List<DashCourse> = emptyList()
 
     val storeItems = listOf(
         DashStoreItem("01", "Bộ đề Toeic - Nâng cao", "60 đề - Listening + Reading", owned = true),

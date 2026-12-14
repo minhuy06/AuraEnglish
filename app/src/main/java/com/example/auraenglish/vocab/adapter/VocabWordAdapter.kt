@@ -12,7 +12,8 @@ import com.example.auraenglish.vocab.data.VocabWordUiModel
 
 class VocabWordAdapter(
     private val onWordClick: (VocabWordUiModel) -> Unit,
-    private val onSpeakClick: (VocabWordUiModel) -> Unit
+    private val onSpeakClick: (VocabWordUiModel) -> Unit,
+    private val onWordLongClick: ((VocabWordUiModel) -> Unit)? = null
 ) : ListAdapter<VocabWordUiModel, VocabWordAdapter.WordViewHolder>(WordDiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): WordViewHolder {
@@ -50,6 +51,10 @@ class VocabWordAdapter(
             }
 
             cardWordItem.setOnClickListener { onWordClick(item) }
+            cardWordItem.setOnLongClickListener {
+                onWordLongClick?.invoke(item)
+                onWordLongClick != null
+            }
             btnWordSpeak.setOnClickListener { onSpeakClick(item) }
         }
     }

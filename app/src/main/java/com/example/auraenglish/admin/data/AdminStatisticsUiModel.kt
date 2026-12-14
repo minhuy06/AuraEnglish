@@ -1,6 +1,7 @@
 package com.example.auraenglish.admin.data
 
 enum class AdminStatisticsPeriod {
+    DAY,
     WEEK,
     MONTH,
     YEAR
@@ -8,7 +9,8 @@ enum class AdminStatisticsPeriod {
 
 data class AdminActivityPoint(
     val label: String,
-    val learners: Int
+    val learners: Int,
+    val attempts: Int = 0
 )
 
 data class AdminCoursePerformance(
@@ -17,23 +19,65 @@ data class AdminCoursePerformance(
     val completionPercent: Int
 )
 
-data class AdminStatisticsUiModel(
-    val period: AdminStatisticsPeriod,
+data class AdminCefrDistribution(
+    val level: String,
+    val count: Int,
+    val percent: Int
+)
+
+data class AdminStatisticsKpi(
     val totalStudents: Int,
     val totalStudentsChange: Double,
     val activeStudents: Int,
     val activeStudentsChange: Double,
+    val totalAttempts: Int,
     val completionPercent: Int,
     val completionChange: Double,
     val revenueVnd: Long,
-    val revenueChange: Double,
-    val activity: List<AdminActivityPoint>,
-    val topCourses: List<AdminCoursePerformance>
+    val revenueChange: Double
+)
+
+data class AdminStatisticsUiModel(
+    val period: AdminStatisticsPeriod = AdminStatisticsPeriod.WEEK,
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    val isAccessDenied: Boolean = false,
+    val totalStudents: Int = 0,
+    val totalStudentsChange: Double = 0.0,
+    val activeStudents: Int = 0,
+    val activeStudentsChange: Double = 0.0,
+    val totalAttempts: Int = 0,
+    val completionPercent: Int = 0,
+    val completionChange: Double = 0.0,
+    val revenueVnd: Long = 0L,
+    val revenueChange: Double = 0.0,
+    val activity: List<AdminActivityPoint> = emptyList(),
+    val levelDistribution: List<AdminCefrDistribution> = emptyList(),
+    val topCourses: List<AdminCoursePerformance> = emptyList()
 )
 
 object AdminStatisticsSampleData {
 
     fun get(period: AdminStatisticsPeriod): AdminStatisticsUiModel = when (period) {
+        AdminStatisticsPeriod.DAY -> AdminStatisticsUiModel(
+            period = period,
+            totalStudents = 1_248,
+            totalStudentsChange = 2.1,
+            activeStudents = 164,
+            activeStudentsChange = 5.4,
+            completionPercent = 76,
+            completionChange = 1.8,
+            revenueVnd = 3_250_000L,
+            revenueChange = 4.2,
+            activity = listOf(
+                AdminActivityPoint("00-06", 18),
+                AdminActivityPoint("06-12", 54),
+                AdminActivityPoint("12-18", 49),
+                AdminActivityPoint("18-24", 43)
+            ),
+            topCourses = defaultTopCourses()
+        )
+
         AdminStatisticsPeriod.WEEK -> AdminStatisticsUiModel(
             period = period,
             totalStudents = 1_248,
@@ -72,11 +116,7 @@ object AdminStatisticsSampleData {
                 AdminActivityPoint("Tuần 3", 843),
                 AdminActivityPoint("Tuần 4", 917)
             ),
-            topCourses = listOf(
-                AdminCoursePerformance("Ngữ pháp trọng tâm", 680, 79),
-                AdminCoursePerformance("Tiếng Anh công sở", 420, 75),
-                AdminCoursePerformance("Luyện nghe & Phản xạ", 310, 69)
-            )
+            topCourses = defaultTopCourses()
         )
 
         AdminStatisticsPeriod.YEAR -> AdminStatisticsUiModel(
@@ -98,11 +138,7 @@ object AdminStatisticsSampleData {
                 AdminActivityPoint("T11", 1_038),
                 AdminActivityPoint("T12", 1_106)
             ),
-            topCourses = listOf(
-                AdminCoursePerformance("Ngữ pháp trọng tâm", 680, 76),
-                AdminCoursePerformance("Tiếng Anh công sở", 420, 72),
-                AdminCoursePerformance("Luyện nghe & Phản xạ", 310, 66)
-            )
+            topCourses = defaultTopCourses()
         )
     }
 

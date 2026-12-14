@@ -48,8 +48,10 @@
     <string name="dash_filter_grammar">Ngữ pháp</string>
     <string name="dash_filter_exam">Luyện đề</string>
     <string name="dash_progress_fmt">Đang học %1$d/%2$d bài</string>
+    <string name="dash_vocab_progress_fmt">Đã thuộc %1$d/%2$d từ</string>
     <string name="dash_done_fmt">Đã làm %1$d/%2$d bài</string>
     <string name="dash_meta_topics">%1$d chủ đề • %2$d bài học</string>
+    <string name="dash_meta_words">%1$d từ vựng</string>
     <string name="dash_meta_questions">%1$d câu hỏi</string>
 
     <string name="dash_store_title">Cửa hàng</string>

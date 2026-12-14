@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.auraenglish.auth.utils.AccountLockWatcher
 import com.example.auraenglish.databinding.ActivityDashboardHomeBinding
 import com.example.auraenglish.dashboard.data.CourseFilter
 import com.example.auraenglish.practice.helper.PracticeNavHelper
@@ -20,6 +21,17 @@ import com.example.auraenglish.room.ui.RoomHubActivity
 class DashboardHomeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDashboardHomeBinding
+    private val accountLockWatcher by lazy { AccountLockWatcher(this) }
+
+    override fun onStart() {
+        super.onStart()
+        accountLockWatcher.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        accountLockWatcher.stop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
