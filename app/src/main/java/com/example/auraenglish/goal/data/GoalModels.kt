@@ -346,11 +346,14 @@ object AssessmentSessionStore {
     }
 
     fun getResultSummary(): AssessmentResultSummary {
-        return latestResultSummary ?: AssessmentResultSummary(
-            totalQuestions = questions.size,
-            targetGoal = selectedGoalId,
-            targetScore = targetScore,
-            dailyGoalMinutes = dailyGoalMinutes
+        return latestResultSummary ?: AssessmentEvaluator.evaluate(
+            questions = questions,
+            userAnswers = userAnswers,
+            goalInput = AssessmentGoalInput(
+                goalId = selectedGoalId,
+                targetScore = targetScore,
+                dailyGoalMinutes = dailyGoalMinutes
+            )
         )
     }
 }
