@@ -11,10 +11,18 @@ package com.example.auraenglish.core.recommendation
 object CefrRecommendationHelper {
 
     private val cefrOrder = listOf("A1", "A2", "B1", "B2", "C1", "C2")
+    private val cefrRegex = Regex("\\b(A1|A2|B1|B2|C1|C2)\\b", RegexOption.IGNORE_CASE)
 
     fun normalize(level: String?): String {
         val upper = level?.trim()?.uppercase().orEmpty()
         return if (upper in cefrOrder) upper else ""
+    }
+
+    fun resolveLevel(explicitLevel: String?, fallbackText: String? = null): String {
+        val direct = normalize(explicitLevel)
+        if (direct.isNotEmpty()) return direct
+        if (fallbackText.isNullOrBlank()) return ""
+        return cefrRegex.find(fallbackText)?.value?.uppercase().orEmpty()
     }
 
     fun shouldShowForUser(itemLevel: String?, userLevel: String?): Boolean {

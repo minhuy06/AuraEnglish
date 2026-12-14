@@ -31,6 +31,7 @@ import com.example.auraenglish.listening.ui.ListeningExamListActivity
 import com.example.auraenglish.listening.ui.ListeningQuestionActivity
 import com.example.auraenglish.practice.adapter.PracticeExamAdapter
 import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.firebase.FirestoreCollections
 import com.example.auraenglish.core.recommendation.CefrRecommendationHelper
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.practice.data.PracticeExam
@@ -42,6 +43,7 @@ import com.example.auraenglish.practice.helper.PracticeTab
 import com.example.auraenglish.vocab.ui.FlashcardStudyActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 // Danh mục: khóa học + đề practice + luyện nghe
 class DashboardCategoryActivity : AppCompatActivity() {
@@ -167,7 +169,24 @@ class DashboardCategoryActivity : AppCompatActivity() {
         observeListeningExams()
         loadVocabCourses()
         loadGrammarCourses()
+        syncUserCefrFromFirestore()
         refresh(animate = false)
+    }
+
+    private fun syncUserCefrFromFirestore() {
+        val session = SessionManager(this)
+        val uid = FirebaseProvider.currentUid() ?: session.getUid() ?: return
+        lifecycleScope.launch {
+            try {
+                val doc = FirebaseProvider.db.collection(FirestoreCollections.USERS).document(uid).get().await()
+                val level = doc.getString("cefrLevel").orEmpty().trim().uppercase()
+                if (level.isNotBlank() && level != session.getCefrLevel()) {
+                    session.saveCefrLevel(level)
+                    refresh(animate = false)
+                }
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun observePracticeExams() {
@@ -319,13 +338,17 @@ class DashboardCategoryActivity : AppCompatActivity() {
             } else {
                 emptyList()
             }
-            CefrRecommendationHelper.filterAndSort(realVocab + realGrammar, userCefr) { it.cefrLevel }
+            CefrRecommendationHelper.filterAndSort(realVocab + realGrammar, userCefr) {
+                CefrRecommendationHelper.resolveLevel(it.cefrLevel, it.title)
+            }
         } else {
             emptyList()
         }
         val exams = if (showExams) filteredExams() else emptyList()
         val lessons = if (showListen) {
-            CefrRecommendationHelper.filterAndSort(filteredListen(), userCefr) { it.cefrLevel }
+            CefrRecommendationHelper.filterAndSort(filteredListen(), userCefr) {
+                CefrRecommendationHelper.resolveLevel(it.cefrLevel, "${it.title} ${it.meta}")
+            }
         } else {
             emptyList()
         }
