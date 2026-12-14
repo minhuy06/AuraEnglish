@@ -113,9 +113,9 @@ class GoalSelectionActivity : AppCompatActivity() {
     }
 
     private fun scorePresetsForGoal(goalId: String): List<Pair<String, Int>> = when (goalId) {
-        "toeic" -> listOf("550+" to 550, "650+" to 650, "800+" to 800)
-        "ielts" -> listOf("5.5" to 55, "6.5" to 65, "7.5" to 75)
-        else -> listOf("65 điểm" to 65, "80 điểm" to 80, "90 điểm" to 90)
+        "toeic" -> listOf("B1 (550+)" to 55, "B2 (700+)" to 70, "C1 (850+)" to 85)
+        "ielts" -> listOf("B1 (5.0+)" to 55, "B2 (6.5+)" to 70, "C1 (7.5+)" to 85)
+        else -> listOf("A2 (40+)" to 40, "B1 (55+)" to 55, "B2 (70+)" to 70)
     }
 
     private fun updateScoreAndDurationUi() = with(binding) {
