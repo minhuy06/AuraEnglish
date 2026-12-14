@@ -1,5 +1,8 @@
 package com.example.auraenglish.profile.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -31,6 +34,7 @@ class EditProfileActivity : AppCompatActivity() {
     private val viewModel: ProfileViewModel by viewModels()
     private var selectedAvatarUri: String? = null
     private var hasSeededForm: Boolean = false
+    private var currentUsername: String = ""
 
     private val pickAvatarLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -125,6 +129,10 @@ class EditProfileActivity : AppCompatActivity() {
     private fun bindProfile(profile: UserProfileUiModel) = with(binding) {
         tvEditAvatarInitials.text = profile.initials
         tvEditCardName.text = profile.fullName
+        tvEditCardLevel.text = "Trình độ ${profile.levelBadge}"
+
+        currentUsername = profile.username.trim()
+        edtUsername.setText(currentUsername)
 
         if (!hasSeededForm) {
             edtFullName.setText(profile.fullName)
@@ -157,6 +165,14 @@ class EditProfileActivity : AppCompatActivity() {
     private fun setupListeners() = with(binding) {
         btnBackEditProfile.setOnClickListener { finish() }
         tvCancelEditProfile.setOnClickListener { finish() }
+
+        edtUsername.setOnClickListener {
+            if (currentUsername.isNotBlank()) {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("username", currentUsername))
+                showToast(getString(R.string.profile_username_copied_toast, currentUsername))
+            }
+        }
 
         btnChangeAvatar.setOnClickDebounced {
             pickAvatarLauncher.launch(

@@ -10,6 +10,10 @@
     <string name="profile_default_phone">0912345678</string>
     <string name="profile_default_streak_xp">Chuỗi 7 ngày • 1.920 XP</string>
     <string name="profile_edit_link">Sửa hồ sơ &gt;</string>
+    <string name="profile_username_fmt">\@%1$s • Sao chép</string>
+    <string name="profile_username_copied_toast">Đã sao chép username: %1$s</string>
+    <string name="profile_label_username">Username (mời phòng thi)</string>
+    <string name="profile_username_hint_copy">Chạm vào Username để sao chép gửi bạn bè mời vào phòng thi</string>
 
     <string name="profile_sec_learning">THIẾT LẬP HỌC TẬP</string>
     <string name="profile_item_goal_title">Mục tiêu &amp; Nhắc nhở học tập</string>

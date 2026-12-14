@@ -1,5 +1,8 @@
 package com.example.auraenglish.profile.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
@@ -31,6 +34,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityProfileSettingsBinding
     private val viewModel: ProfileViewModel by viewModels()
     private var isBindingGoalConfig: Boolean = false
+    private var currentUsername: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +85,14 @@ class ProfileSettingsActivity : AppCompatActivity() {
         badgeRoute.text = profile.cefrCode
         tvRouteSub.text = profile.routeSummary
 
+        currentUsername = profile.username.trim()
+        if (currentUsername.isNotBlank()) {
+            tvProfileUsername.text = getString(R.string.profile_username_fmt, currentUsername)
+            tvProfileUsername.visible()
+        } else {
+            tvProfileUsername.gone()
+        }
+
         val avatarSource = profile.avatarUriString
         if (!avatarSource.isNullOrBlank()) {
             Glide.with(this@ProfileSettingsActivity)
@@ -108,6 +120,13 @@ class ProfileSettingsActivity : AppCompatActivity() {
         }
 
         cardProfileSummary.setOnClickDebounced { openEditProfile() }
+        tvProfileUsername.setOnClickListener {
+            if (currentUsername.isNotBlank()) {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("username", currentUsername))
+                showToast(getString(R.string.profile_username_copied_toast, currentUsername))
+            }
+        }
         rowPersonalInfo.setOnClickDebounced { openEditProfile() }
 
         rowGoalReminder.setOnClickDebounced {

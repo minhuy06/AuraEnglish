@@ -47,6 +47,11 @@ class ProfileRepository {
             ?.takeIf { it.isNotBlank() }
             ?: authUser?.email.orEmpty()
 
+        val username = doc.getString("username")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: email.substringBefore("@").lowercase(Locale.US)
+
         val phone = doc.getString("phone").orEmpty()
         val targetGoal = doc.getString("targetGoal")?.trim().orEmpty()
         val mappedGoalLabel = goalLabelFromId(targetGoal)
@@ -73,6 +78,7 @@ class ProfileRepository {
 
         val profile = UserProfileUiModel(
             fullName = fullName,
+            username = username,
             initials = buildInitials(fullName),
             cefrCode = cefrLevel,
             levelBadge = formatLevelBadge(cefrLevel),

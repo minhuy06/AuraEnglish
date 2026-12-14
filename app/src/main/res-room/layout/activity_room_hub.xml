@@ -16,9 +16,11 @@
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/heroRoomHub"
             android:layout_width="0dp"
-            android:layout_height="176dp"
+            android:layout_height="wrap_content"
             android:background="@drawable/bg_room_hero"
-            android:padding="@dimen/room_screen_padding"
+            android:paddingHorizontal="@dimen/room_screen_padding"
+            android:paddingTop="@dimen/room_screen_padding"
+            android:paddingBottom="44dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
@@ -59,6 +61,23 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/tvHubHeroTitle" />
+
+            <TextView
+                android:id="@+id/tvMyUsernameBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_room_btn_outlined"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/be_vietnam_pro_semibold"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp"
+                android:textColor="@color/room_primary_royal"
+                android:textSize="12sp"
+                android:visibility="gone"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/tvHubHeroSubtitle" />
         </androidx.constraintlayout.widget.ConstraintLayout>
 
         <!-- Card Tạo phòng thi mới -->
@@ -102,7 +121,6 @@
                 android:hint="@string/room_hub_name_hint"
                 android:inputType="textCapSentences"
                 android:paddingHorizontal="12dp"
-                android:text="@string/room_hub_name_default"
                 android:textColor="@color/room_text_primary"
                 android:textColorHint="@color/room_text_muted"
                 android:textSize="13.5sp" />

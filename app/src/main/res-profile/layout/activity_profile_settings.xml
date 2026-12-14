@@ -152,6 +152,24 @@
                     app:layout_constraintTop_toBottomOf="@id/tvProfileName" />
 
                 <TextView
+                    android:id="@+id/tvProfileUsername"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_profile_btn_outlined"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:fontFamily="@font/be_vietnam_pro_semibold"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:textColor="@color/profile_primary_royal"
+                    android:textSize="11sp"
+                    android:visibility="gone"
+                    app:layout_constraintStart_toEndOf="@id/tvAvatarInitials"
+                    app:layout_constraintTop_toBottomOf="@id/tvProfileEmail" />
+
+                <TextView
                     android:id="@+id/tvProfileStreakXp"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -163,7 +181,7 @@
                     android:textSize="11sp"
                     app:layout_constraintEnd_toStartOf="@id/tvEditProfileLink"
                     app:layout_constraintStart_toEndOf="@id/tvAvatarInitials"
-                    app:layout_constraintTop_toBottomOf="@id/tvProfileEmail" />
+                    app:layout_constraintTop_toBottomOf="@id/tvProfileUsername" />
 
                 <TextView
                     android:id="@+id/tvEditProfileLink"
