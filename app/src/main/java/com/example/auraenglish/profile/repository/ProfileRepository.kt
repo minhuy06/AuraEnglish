@@ -2,6 +2,7 @@ package com.example.auraenglish.profile.repository
 
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
+import com.example.auraenglish.core.progress.StudyProgress
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.profile.data.LearningGoalConfigUiModel
 import com.example.auraenglish.profile.data.UserProfileUiModel
@@ -55,7 +56,11 @@ class ProfileRepository {
             ?.takeIf { it.isNotBlank() }
             ?: "B1"
 
-        val streakDays = (doc.getLong("streakDays") ?: 0L).toInt()
+        val storedStreak = (doc.getLong("streakDays") ?: 0L).toInt()
+        val streakDays = StudyProgress.visibleStreak(
+            storedStreak,
+            doc.getString("lastStudyDate").orEmpty()
+        )
         val totalPoints = (doc.getLong("totalPoints") ?: 0L).toInt()
         val avatarUrl = doc.getString("avatarUrl")?.takeIf { it.isNotBlank() }
 

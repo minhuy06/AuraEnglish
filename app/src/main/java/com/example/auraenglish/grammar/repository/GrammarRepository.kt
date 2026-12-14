@@ -3,6 +3,7 @@ package com.example.auraenglish.grammar.repository
 import com.example.auraenglish.core.firebase.FirebaseErrorMapper
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
+import com.example.auraenglish.core.progress.StudyProgress
 import com.example.auraenglish.grammar.data.GrammarAttemptUiModel
 import com.example.auraenglish.grammar.data.GrammarExamUiModel
 import com.example.auraenglish.grammar.data.GrammarQuestionUiModel
@@ -370,7 +371,6 @@ class GrammarRepository {
     ): Boolean {
         val today = LocalDate.now(vnZone)
         val dayKey = today.format(dayFmt)
-        val yesterdayKey = today.minusDays(1).format(dayFmt)
         val monthKey = today.format(monthFmt)
         val refId = "${examId}_$dayKey"
         val logId = "${uid}_${SCORE_SOURCE_GRAMMAR}_$refId"
@@ -392,14 +392,6 @@ class GrammarRepository {
             val nextDayXp = if (prevDayKey == dayKey) prevDayXp + points else points
             val nextMonthXp = if (prevMonthKey == monthKey) prevMonthXp + points else points
 
-            val lastStudyDate = userSnap.getString("lastStudyDate").orEmpty()
-            val prevStreak = (userSnap.getLong("streakDays") ?: 0L).toInt()
-            val nextStreak = when (lastStudyDate) {
-                dayKey -> prevStreak.coerceAtLeast(1)
-                yesterdayKey -> prevStreak + 1
-                else -> 1
-            }
-
             val now = Timestamp.now()
 
             tx.set(
@@ -415,21 +407,17 @@ class GrammarRepository {
                 )
             )
 
-            tx.set(
-                userRef,
-                mapOf(
-                    "totalPoints" to FieldValue.increment(points.toLong()),
-                    "rankingDayKey" to dayKey,
-                    "rankingDayXp" to nextDayXp,
-                    "rankingMonthKey" to monthKey,
-                    "rankingMonthXp" to nextMonthXp,
-                    "rankingLastAt" to now,
-                    "lastStudyDate" to dayKey,
-                    "streakDays" to nextStreak,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                ),
-                SetOptions.merge()
+            val userUpdate = mutableMapOf<String, Any>(
+                "totalPoints" to FieldValue.increment(points.toLong()),
+                "rankingDayKey" to dayKey,
+                "rankingDayXp" to nextDayXp,
+                "rankingMonthKey" to monthKey,
+                "rankingMonthXp" to nextMonthXp,
+                "rankingLastAt" to now,
+                "updatedAt" to FieldValue.serverTimestamp()
             )
+            userUpdate.putAll(StudyProgress.rewardFields(userSnap, dayKey, "GRAMMAR"))
+            tx.set(userRef, userUpdate, SetOptions.merge())
             true
         }.await()
     }
