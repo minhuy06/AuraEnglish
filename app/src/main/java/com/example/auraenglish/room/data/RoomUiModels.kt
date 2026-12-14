@@ -8,13 +8,26 @@ enum class RoomTopic(val label: String) {
     GRAMMAR("Ngữ pháp")
 }
 
+enum class RoomStatus {
+    WAITING,
+    IN_PROGRESS,
+    FINISHED
+}
+
 data class RoomMemberUiModel(
     val id: String,
     val name: String,
     val initials: String,
     val isHost: Boolean = false,
     val isCurrentUser: Boolean = false,
-    val isReady: Boolean = true
+    val isReady: Boolean = true,
+    val username: String = "",
+    val avatarUrl: String = "",
+    val hasSubmitted: Boolean = false,
+    val correctCount: Int = 0,
+    val totalQuestions: Int = 0,
+    val score: Int = 0,
+    val elapsedSeconds: Int = 0
 )
 
 sealed class RoomSlotItem {
@@ -36,7 +49,8 @@ data class RoomRankEntryUiModel(
     val correctCount: Int,
     val totalQuestions: Int,
     val score: Int,
-    val elapsedSeconds: Int
+    val elapsedSeconds: Int,
+    val hasSubmitted: Boolean = true
 ) {
     val formattedTime: String
         get() {
@@ -52,13 +66,19 @@ data class RoomSessionConfig(
     val roomName: String,
     val topic: RoomTopic,
     val questionCount: Int,
-    val durationMinutes: Int
+    val durationMinutes: Int,
+    val hostUid: String = "",
+    val status: RoomStatus = RoomStatus.WAITING,
+    val startedAtMillis: Long = 0L,
+    val questions: List<RoomQuestionUiModel> = emptyList()
 )
 
 enum class InviteError {
     EMPTY,
     DUPLICATE,
-    ROOM_FULL
+    ROOM_FULL,
+    NOT_FOUND,
+    NETWORK
 }
 
 sealed class InviteResult {
@@ -96,6 +116,11 @@ object RoomSessionStore {
     val userAnswers: MutableMap<Int, Int> = mutableMapOf()
 
     var lastRankingResults: List<RoomRankEntryUiModel> = emptyList()
+
+    fun getDefaultQuestionBank(topic: RoomTopic): List<RoomQuestionUiModel> = when (topic) {
+        RoomTopic.VOCAB -> vocabQuestions
+        RoomTopic.GRAMMAR -> grammarQuestions
+    }
 
     fun createRoom(
         roomName: String,

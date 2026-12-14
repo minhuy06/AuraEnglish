@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
@@ -12,16 +13,19 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityRoomHubBinding
 import com.example.auraenglish.practice.utils.gone
 import com.example.auraenglish.practice.utils.setOnClickDebounced
+import com.example.auraenglish.practice.utils.showToast
 import com.example.auraenglish.practice.utils.visible
-import com.example.auraenglish.room.data.RoomSessionStore
 import com.example.auraenglish.room.data.RoomTopic
+import com.example.auraenglish.room.viewmodel.RoomViewModel
 
 class RoomHubActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityRoomHubBinding
+    private val viewModel: RoomViewModel by viewModels()
     private var selectedTopic: RoomTopic = RoomTopic.VOCAB
     private var isStandardConfig: Boolean = false
 
@@ -40,6 +44,7 @@ class RoomHubActivity : AppCompatActivity() {
         setupInsets()
         updateTopicChips()
         updateConfigChips()
+        observeViewModel()
         setupListeners()
     }
 
@@ -73,6 +78,33 @@ class RoomHubActivity : AppCompatActivity() {
         }
     }
 
+    private fun observeViewModel() {
+        viewModel.hubState.observe(this) { state ->
+            when (state) {
+                is UiState.Loading -> setButtonsEnabled(false)
+                is UiState.Success -> {
+                    setButtonsEnabled(true)
+                    val code = state.data.code
+                    viewModel.resetHubState()
+                    openLobby(code)
+                }
+                is UiState.Error -> {
+                    setButtonsEnabled(true)
+                    showToast(state.message)
+                    viewModel.resetHubState()
+                }
+                UiState.Idle -> setButtonsEnabled(true)
+            }
+        }
+    }
+
+    private fun setButtonsEnabled(enabled: Boolean) = with(binding) {
+        btnCreateRoom.isEnabled = enabled
+        btnJoinRoom.isEnabled = enabled
+        btnCreateRoom.alpha = if (enabled) 1f else 0.6f
+        btnJoinRoom.alpha = if (enabled) 1f else 0.6f
+    }
+
     private fun setupListeners() = with(binding) {
         btnBackRoomHub.setOnClickListener { finish() }
 
@@ -96,17 +128,15 @@ class RoomHubActivity : AppCompatActivity() {
 
         btnCreateRoom.setOnClickDebounced {
             val rawName = edtRoomName.text?.toString()?.trim().orEmpty()
-            val roomName = rawName.ifEmpty { getString(R.string.room_hub_name_default) }
             val questionCount = if (isStandardConfig) STANDARD_QUESTION_COUNT else QUICK_QUESTION_COUNT
             val durationMinutes = if (isStandardConfig) STANDARD_DURATION_MINUTES else QUICK_DURATION_MINUTES
 
-            RoomSessionStore.createRoom(
-                roomName = roomName,
+            viewModel.createRoom(
+                roomName = rawName,
                 topic = selectedTopic,
                 questionCount = questionCount,
                 durationMinutes = durationMinutes
             )
-            openLobby()
         }
 
         edtJoinRoomCode.doAfterTextChanged {
@@ -126,8 +156,7 @@ class RoomHubActivity : AppCompatActivity() {
                 }
                 else -> {
                     tvJoinCodeError.gone()
-                    RoomSessionStore.joinRoomByCode(code)
-                    openLobby()
+                    viewModel.joinRoomByCode(code)
                 }
             }
         }
@@ -165,8 +194,11 @@ class RoomHubActivity : AppCompatActivity() {
         edtJoinRoomCode.requestFocus()
     }
 
-    private fun openLobby() {
-        startActivity(Intent(this, RoomLobbyActivity::class.java))
+    private fun openLobby(roomCode: String) {
+        startActivity(
+            Intent(this, RoomLobbyActivity::class.java)
+                .putExtra(RoomLobbyActivity.EXTRA_ROOM_CODE, roomCode)
+        )
     }
 
     companion object {

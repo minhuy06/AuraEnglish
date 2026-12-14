@@ -45,20 +45,27 @@ class RoomRankingAdapter :
             val context = root.context
             val member = entry.member
 
-            tvRankPosition.text = "#${entry.rank}"
+            tvRankPosition.text = if (entry.hasSubmitted && entry.rank > 0) "#${entry.rank}" else "-"
             tvRankAvatar.text = member.initials
             tvRankMemberName.text = if (member.isCurrentUser) {
                 "${member.name} ${context.getString(R.string.room_lobby_you_suffix)}"
             } else {
                 member.name
             }
-            tvRankDetailMeta.text = context.getString(
-                R.string.room_ranking_detail_fmt,
-                entry.correctCount,
-                entry.totalQuestions,
-                entry.formattedTime
-            )
-            tvRankPoints.text = context.getString(R.string.room_ranking_score_fmt, entry.score)
+
+            if (entry.hasSubmitted) {
+                tvRankDetailMeta.text = context.getString(
+                    R.string.room_ranking_detail_fmt,
+                    entry.correctCount,
+                    entry.totalQuestions,
+                    entry.formattedTime
+                )
+                tvRankPoints.text = context.getString(R.string.room_ranking_score_fmt, entry.score)
+            } else {
+                tvRankDetailMeta.setText(R.string.room_ranking_in_progress)
+                tvRankPoints.text = "--"
+            }
+
             cardRoomRankRow.setBackgroundResource(
                 if (member.isCurrentUser) R.drawable.bg_room_rank_me else R.drawable.bg_room_card
             )
