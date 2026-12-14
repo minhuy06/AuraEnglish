@@ -26,6 +26,9 @@ import com.example.auraenglish.listening.data.ListeningFirestoreRepository
 import com.example.auraenglish.listening.data.ListeningQuestion
 import com.example.auraenglish.listening.data.ListeningSession
 import com.example.auraenglish.practice.helper.PracticeConfirmHelper
+import com.example.auraenglish.ranking.data.ScoreRepository
+import com.example.auraenglish.ranking.data.ScoreRules
+import com.example.auraenglish.ranking.data.ScoreSource
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -40,6 +43,7 @@ class ListeningQuestionActivity : AppCompatActivity() {
     private var userSeeking = false
     private val revealedIndexes = mutableSetOf<Int>()
     private val repository = ListeningFirestoreRepository()
+    private val scoreRepository = ScoreRepository()
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -251,6 +255,12 @@ class ListeningQuestionActivity : AppCompatActivity() {
                     totalCount = exam.questions.size
                 )
             }
+            scoreRepository.awardPoints(
+                uid = uid,
+                source = ScoreSource.LISTENING,
+                refId = exam.id,
+                points = ScoreRules.LISTENING_LESSON
+            )
             onComplete?.invoke()
         }
     }

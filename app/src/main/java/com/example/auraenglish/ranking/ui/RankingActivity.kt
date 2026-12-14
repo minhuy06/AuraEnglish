@@ -13,6 +13,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
 import com.example.auraenglish.databinding.ActivityRankingBinding
@@ -22,10 +23,10 @@ import com.example.auraenglish.ranking.adapter.RankingAdapter
 import com.example.auraenglish.ranking.data.RankEntry
 import com.example.auraenglish.ranking.data.RankPeriod
 import com.example.auraenglish.ranking.data.RankingData
+import com.example.auraenglish.ranking.helper.RankAvatarHelper
 import com.example.auraenglish.ranking.viewmodel.RankUiState
 import com.example.auraenglish.ranking.viewmodel.RankingViewModel
 
-// Màn BXH — package ranking (res-ranking); bottom nav dùng chung practice
 class RankingActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityRankingBinding
@@ -38,12 +39,16 @@ class RankingActivity : AppCompatActivity() {
         binding = ActivityRankingBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        // setup → observe → animation
         setupWindowInsets()
         setupViews()
         setupListeners()
         observeData()
         playEntrance()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refresh()
     }
 
     private fun setupWindowInsets() {
@@ -64,15 +69,15 @@ class RankingActivity : AppCompatActivity() {
             clipToPadding = true
             clipChildren = true
         }
+        binding.chipWeek.isVisible = false
+        binding.chipYear.isVisible = false
         PracticeNavHelper.bind(this, binding.bottomNavInclude, PracticeTab.RANK)
     }
 
     private fun setupListeners() {
         val chips = listOf(
             binding.chipDay to RankPeriod.DAY,
-            binding.chipWeek to RankPeriod.WEEK,
-            binding.chipMonth to RankPeriod.MONTH,
-            binding.chipYear to RankPeriod.YEAR
+            binding.chipMonth to RankPeriod.MONTH
         )
         chips.forEach { (chip, value) ->
             chip.setOnClickListener {
@@ -91,24 +96,40 @@ class RankingActivity : AppCompatActivity() {
 
     private fun bindUi(state: RankUiState) = with(binding) {
         val top = state.podium
-        // Podium: giữa=1, trái=2, phải=3
         bindPodium(top.getOrNull(0), avatar1, name1, xp1, R.color.rank_medal_gold)
         bindPodium(top.getOrNull(1), avatar2, name2, xp2, R.color.rank_medal_silver)
         bindPodium(top.getOrNull(2), avatar3, name3, xp3, R.color.rank_medal_bronze)
 
+        // Clear empty podium slots
+        if (top.getOrNull(0) == null) clearPodium(avatar1, name1, xp1)
+        if (top.getOrNull(1) == null) clearPodium(avatar2, name2, xp2)
+        if (top.getOrNull(2) == null) clearPodium(avatar3, name3, xp3)
+
         rankAdapter.submitList(state.listRows)
 
-        val me = state.me ?: return@with
+        val me = state.me
+        if (me == null || me.rank <= 0 && me.xp <= 0) {
+            tvStickyRank.text = "—"
+            tvStickyName.text = me?.name ?: "Bạn"
+            if (me != null) {
+                RankAvatarHelper.bind(tvStickyAvatar, me, R.color.rank_sticky)
+            } else {
+                tvStickyAvatar.text = "HV"
+                tintAvatar(tvStickyAvatar, android.R.color.white)
+            }
+            tvStickyXp.text = getString(R.string.rank_xp, "0")
+            tvStickyGap.text = getString(R.string.rank_title)
+            return@with
+        }
         val above = state.aboveMe
         tvStickyRank.text = me.rank.toString()
-        tvStickyAvatar.text = me.initials
-        tintAvatar(tvStickyAvatar, android.R.color.white)
-        tvStickyAvatar.setTextColor(
-            ContextCompat.getColor(this@RankingActivity, R.color.rank_sticky)
+        RankAvatarHelper.bind(
+            tvStickyAvatar,
+            me.copy(avatarColorRes = android.R.color.white),
+            R.color.rank_sticky
         )
         tvStickyName.text = me.name
         tvStickyXp.text = getString(R.string.rank_xp, RankingData.formatXp(me.xp))
-        // Gap XP tới hạng trên
         tvStickyGap.text = if (above != null) {
             getString(
                 R.string.rank_gap,
@@ -120,20 +141,20 @@ class RankingActivity : AppCompatActivity() {
         }
     }
 
+    private fun clearPodium(avatar: TextView, name: TextView, xp: TextView) {
+        RankAvatarHelper.bindOrClear(avatar, null, R.color.rank_avatar_dh)
+        name.text = "—"
+        xp.text = getString(R.string.rank_xp, "0")
+    }
+
     private fun selectChipForPeriod(period: RankPeriod) {
         val selected = when (period) {
             RankPeriod.DAY -> binding.chipDay
-            RankPeriod.WEEK -> binding.chipWeek
             RankPeriod.MONTH -> binding.chipMonth
-            RankPeriod.YEAR -> binding.chipYear
         }
-        selectChip(
-            selected,
-            listOf(binding.chipDay, binding.chipWeek, binding.chipMonth, binding.chipYear)
-        )
+        selectChip(selected, listOf(binding.chipDay, binding.chipMonth))
     }
 
-    // Chip reuse bg_practice_chip_* (chrome chung)
     private fun selectChip(selected: TextView, all: List<TextView>) {
         all.forEach { chip ->
             val active = chip == selected
@@ -162,13 +183,15 @@ class RankingActivity : AppCompatActivity() {
         medalColorRes: Int
     ) {
         if (entry == null) return
-        avatar.text = entry.initials
-        tintPodiumAvatar(avatar, entry.avatarColorRes, medalColorRes)
+        RankAvatarHelper.bind(avatar, entry, R.color.practice_primary)
+        if (entry.avatarUrl.isNullOrBlank()) {
+            tintPodiumRing(avatar, entry.avatarColorRes, medalColorRes)
+        }
         name.text = entry.name
         xp.text = getString(R.string.rank_xp, RankingData.formatXp(entry.xp))
     }
 
-    private fun tintPodiumAvatar(view: TextView, fillColorRes: Int, strokeColorRes: Int) {
+    private fun tintPodiumRing(view: TextView, fillColorRes: Int, strokeColorRes: Int) {
         val stroke = (3f * resources.displayMetrics.density).toInt().coerceAtLeast(3)
         view.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -184,7 +207,6 @@ class RankingActivity : AppCompatActivity() {
         }
     }
 
-    // Fade + slide podium → list → sticky
     private fun playEntrance() {
         val targets = listOf<View>(binding.podiumRow, binding.rankListCard, binding.stickyRank)
         val animators = targets.mapIndexed { index, view ->

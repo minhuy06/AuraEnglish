@@ -1,6 +1,7 @@
 package com.example.auraenglish.practice.data
 
 import com.example.auraenglish.admin.data.ExamSetUiModel
+import com.example.auraenglish.admin.data.ExamSkillType
 import com.example.auraenglish.admin.data.SubExamItem
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
@@ -37,6 +38,7 @@ data class ExamAttemptReview(
     val reading: Int,
     val readingTotal: Int,
     val timeText: String,
+    val skillType: ExamSkillType = ExamSkillType.FULL,
     val questions: List<PracticeQuestion>
 )
 
@@ -260,7 +262,12 @@ class PracticeFirestoreRepository {
                         title = item.title.ifBlank { "Đề thi" },
                         questionCount = item.questionCount,
                         durationMinutes = item.durationMinutes,
-                        meta = formatExamMeta(item.questionCount, item.durationMinutes)
+                        meta = formatExamMeta(
+                            item.questionCount,
+                            item.durationMinutes,
+                            item.skillType
+                        ),
+                        skillType = item.skillType
                     )
                 }
             val withStatus = applyAttemptStatus(setId, uid, subs)
@@ -305,6 +312,7 @@ class PracticeFirestoreRepository {
         }
         var duration = meta.durationMinutes
         var title = meta.title
+        var skillType = ExamSkillType.FULL
         if (subExamId.isNotBlank()) {
             val subDoc = db.collection(FirestoreCollections.TOEIC_EXAMS)
                 .document(setId)
@@ -316,7 +324,11 @@ class PracticeFirestoreRepository {
                 val sub = SubExamItem.fromMap(subDoc.id, subDoc.data.orEmpty())
                 title = sub.title.ifBlank { title }
                 if (sub.durationMinutes > 0) duration = sub.durationMinutes
+                skillType = sub.skillType
             }
+        }
+        if (skillType == ExamSkillType.FULL) {
+            skillType = ExamSkillType.inferFromParts(questions.map { it.part })
         }
         val qCount = questions.size
         if (duration <= 0) duration = estimateDurationMinutes(qCount)
@@ -327,7 +339,8 @@ class PracticeFirestoreRepository {
             parts = parts,
             answeredCount = questions.count { it.isAnswered },
             durationMinutes = duration,
-            meta = formatExamMeta(qCount, duration)
+            meta = formatExamMeta(qCount, duration, skillType),
+            skillType = skillType
         )
         PracticeSession.bindExam(exam, questions, examSetId = setId, examSubId = subExamId)
         return Result.success(exam)
@@ -446,13 +459,22 @@ class PracticeFirestoreRepository {
         }
     }
 
-    fun formatExamMeta(questionCount: Int, durationMinutes: Int): String {
+    fun formatExamMeta(
+        questionCount: Int,
+        durationMinutes: Int,
+        skillType: ExamSkillType = ExamSkillType.FULL
+    ): String {
         val q = questionCount.coerceAtLeast(0)
         val m = durationMinutes.coerceAtLeast(0)
+        val skillLabel = when (skillType) {
+            ExamSkillType.LISTENING -> "Listening"
+            ExamSkillType.READING -> "Reading"
+            ExamSkillType.FULL -> "Listening + Reading"
+        }
         return when {
             q == 0 && m == 0 -> "Chưa có câu hỏi"
-            m == 0 -> "$q câu"
-            else -> "$q câu - $m phút Listening + Reading"
+            m == 0 -> "$q câu • $skillLabel"
+            else -> "$q câu - $m phút • $skillLabel"
         }
     }
 
@@ -519,6 +541,10 @@ class PracticeFirestoreRepository {
         }
         val skipped = questions.count { !it.isAnswered }
         val toeicScore = ((correct.toDouble() / total) * 990).toInt().coerceIn(0, 990)
+        val skillType = PracticeSession.resolveSkillType().let { stored ->
+            if (stored != ExamSkillType.FULL) stored
+            else ExamSkillType.inferFromParts(questions.map { it.part })
+        }
         val listeningQs = questions.filter { it.part in 1..4 }
         val readingQs = questions.filter { it.part in 5..7 }
         val listeningCorrect = listeningQs.count {
@@ -545,6 +571,7 @@ class PracticeFirestoreRepository {
                         "examId" to examKey,
                         "examTitle" to examTitle,
                         "type" to "TOEIC",
+                        "skillType" to skillType.value,
                         "submitted" to true,
                         "answeredCount" to answered,
                         "correctCount" to correct,
@@ -654,6 +681,10 @@ class PracticeFirestoreRepository {
                     reading = (doc.get("reading") as? Number)?.toInt() ?: 0,
                     readingTotal = (doc.get("readingTotal") as? Number)?.toInt() ?: 0,
                     timeText = doc.getString("timeText").orEmpty().ifBlank { "0:00" },
+                    skillType = ExamSkillType.fromValue(doc.getString("skillType")).let { stored ->
+                        if (stored != ExamSkillType.FULL) stored
+                        else ExamSkillType.inferFromParts(questions.map { it.part })
+                    },
                     questions = questions
                 )
             )

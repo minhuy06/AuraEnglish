@@ -126,9 +126,13 @@ class ListeningFirestoreRepository {
             } else {
                 (qMap["answerWords"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
             }
+            val audioRaw = (qMap["audioUrl"] as? String
+                ?: qMap["audio"] as? String
+                ?: qMap["url"] as? String
+                ?: "").trim()
             ListeningQuestion(
                 number = (qMap["number"] as? Number)?.toInt() ?: (qIdx + 1),
-                audioUrl = (qMap["audioUrl"] as? String)?.trim().orEmpty(),
+                audioUrl = audioRaw,
                 audioRes = 0,
                 answerWords = words,
                 answerText = text.ifBlank { words.joinToString(" ") }

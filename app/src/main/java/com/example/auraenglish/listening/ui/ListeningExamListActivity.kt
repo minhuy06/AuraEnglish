@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.session.SessionManager
+import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.databinding.ActivityListeningExamListBinding
 import com.example.auraenglish.listening.adapter.ListeningExamAdapter
 import com.example.auraenglish.listening.data.ListeningFirestoreRepository
@@ -50,11 +51,11 @@ class ListeningExamListActivity : AppCompatActivity() {
                             .putExtra(ListeningSession.EXTRA_EXAM_ID, exam.id)
                     )
                 }.onFailure { err ->
-                    Toast.makeText(
+                    UserFacingError.toastIfUserAction(
                         this@ListeningExamListActivity,
-                        err.message ?: "Không mở được bài nghe",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                        err,
+                        "Không mở được bài nghe"
+                    )
                 }
             }
         }
@@ -75,8 +76,9 @@ class ListeningExamListActivity : AppCompatActivity() {
                 binding.tvEmpty.isVisible = exams.isEmpty()
             },
             onError = { err ->
-                Toast.makeText(this, err.message ?: "Lỗi tải danh sách bài nghe", Toast.LENGTH_SHORT).show()
+                UserFacingError.silent("listening_list", err)
                 adapter.submitList(emptyList())
+                binding.tvEmpty.isVisible = true
             }
         )
     }
