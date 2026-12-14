@@ -3,9 +3,11 @@ package com.example.auraenglish.ranking.data
 import com.example.auraenglish.R
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
+import com.example.auraenglish.core.progress.StudyProgress
+import com.example.auraenglish.core.ui.UserFacingError
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.tasks.await
 import java.time.LocalDate
@@ -36,8 +38,8 @@ data class LeaderboardBundle(
 )
 
 /**
- * Cộng XP + xếp hạng Ngày (VN) / Tháng dương lịch.
- * Không cộng streak. Đồng điểm → ai đạt mốc sớm hơn xếp trên.
+ * Cộng XP + xếp hạng Ngày (VN) / Tháng dương lịch của đúng uid.
+ * Streak được ghi theo ngày học, không có khoản XP riêng. Đồng điểm → ai đạt mốc sớm hơn xếp trên.
  */
 class ScoreRepository {
 
@@ -104,19 +106,17 @@ class ScoreRepository {
                         "createdAt" to now
                     )
                 )
-                tx.set(
-                    userRef,
-                    mapOf(
-                        "totalPoints" to FieldValue.increment(points.toLong()),
-                        "rankingDayKey" to day,
-                        "rankingDayXp" to nextDayXp,
-                        "rankingMonthKey" to month,
-                        "rankingMonthXp" to nextMonthXp,
-                        "rankingLastAt" to now,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
+                val userUpdate = mutableMapOf<String, Any>(
+                    "totalPoints" to FieldValue.increment(points.toLong()),
+                    "rankingDayKey" to day,
+                    "rankingDayXp" to nextDayXp,
+                    "rankingMonthKey" to month,
+                    "rankingMonthXp" to nextMonthXp,
+                    "rankingLastAt" to now,
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
+                userUpdate.putAll(StudyProgress.rewardFields(userSnap, day, source.name))
+                tx.set(userRef, userUpdate, SetOptions.merge())
                 true
             }.await()
             Result.success(awarded)
@@ -135,83 +135,46 @@ class ScoreRepository {
                 RankPeriod.MONTH -> Triple("rankingMonthXp", "rankingMonthKey", monthKey())
             }
 
-            val docs = db.collection(FirestoreCollections.USERS)
-                .whereEqualTo(fieldKey, keyValue)
-                .orderBy(fieldXp, Query.Direction.DESCENDING)
-                .orderBy("rankingLastAt", Query.Direction.ASCENDING)
-                .limit(ScoreRules.LEADERBOARD_SIZE.toLong())
-                .get()
-                .await()
-                .documents
-
-            val topEntries = docs.mapIndexed { index, doc ->
-                toEntry(doc.id, doc.data.orEmpty(), fieldXp, index + 1, uid)
+            val docs = runCatching {
+                db.collection(FirestoreCollections.USERS)
+                    .whereEqualTo(fieldKey, keyValue)
+                    .get()
+                    .await()
+                    .documents
+            }.getOrElse { error ->
+                UserFacingError.log("ranking", error)
+                emptyList()
             }
 
-            var me = topEntries.firstOrNull { it.isCurrentUser }
-            var aboveMe = me?.let { m -> topEntries.firstOrNull { it.rank == m.rank - 1 } }
+            val sorted = docs.sortedWith(
+                compareByDescending<DocumentSnapshot> { xpOf(it, fieldXp) }
+                    .thenBy { it.getTimestamp("rankingLastAt")?.toDate()?.time ?: Long.MAX_VALUE }
+            )
+            val ranked = sorted.mapIndexed { index, doc ->
+                toEntry(doc.id, doc.data.orEmpty(), fieldXp, index + 1, uid)
+            }
+            val topEntries = ranked.take(ScoreRules.LEADERBOARD_SIZE)
+            var me = ranked.firstOrNull { it.isCurrentUser }
+            var aboveMe = me?.let { mine -> ranked.firstOrNull { it.rank == mine.rank - 1 } }
 
             if (me == null && !uid.isNullOrBlank()) {
-                val myDoc = db.collection(FirestoreCollections.USERS).document(uid).get().await()
-                val myKey = myDoc.getString(fieldKey).orEmpty()
-                val myXp = (myDoc.getLong(fieldXp) ?: 0L).toInt()
-                if (myKey == keyValue && myXp > 0) {
-                    val higher = db.collection(FirestoreCollections.USERS)
-                        .whereEqualTo(fieldKey, keyValue)
-                        .whereGreaterThan(fieldXp, myXp)
-                        .get()
-                        .await()
-                        .size()
-                    // Tie-break: same XP but earlier rankingLastAt ranks higher
-                    val sameXpEarlier = db.collection(FirestoreCollections.USERS)
-                        .whereEqualTo(fieldKey, keyValue)
-                        .whereEqualTo(fieldXp, myXp)
-                        .whereLessThan(
-                            "rankingLastAt",
-                            myDoc.getTimestamp("rankingLastAt") ?: Timestamp.now()
-                        )
-                        .get()
-                        .await()
-                        .size()
-                    val myRank = higher + sameXpEarlier + 1
-                    me = toEntry(uid, myDoc.data.orEmpty(), fieldXp, myRank, uid)
-                    if (myRank > 1) {
-                        val aboveDocs = db.collection(FirestoreCollections.USERS)
-                            .whereEqualTo(fieldKey, keyValue)
-                            .orderBy(fieldXp, Query.Direction.DESCENDING)
-                            .orderBy("rankingLastAt", Query.Direction.ASCENDING)
-                            .limit(myRank.toLong())
-                            .get()
-                            .await()
-                            .documents
-                        val aboveDoc = aboveDocs.getOrNull(myRank - 2)
-                        if (aboveDoc != null) {
-                            aboveMe = toEntry(
-                                aboveDoc.id,
-                                aboveDoc.data.orEmpty(),
-                                fieldXp,
-                                myRank - 1,
-                                uid
-                            )
-                        }
-                    }
-                } else {
-                    me = RankEntry(
-                        rank = 0,
-                        name = myDoc.getString("fullName")?.takeIf { it.isNotBlank() } ?: "Bạn",
-                        initials = initials(myDoc.getString("fullName")),
-                        xp = 0,
-                        avatarColorRes = R.color.rank_avatar_dh,
-                        avatarUrl = myDoc.getString("avatarUrl")?.takeIf { it.isNotBlank() },
-                        isCurrentUser = true
-                    )
+                val mine = readMyEntry(uid, fieldXp, fieldKey, keyValue)
+                me = mine
+                if (mine != null && mine.rank > 1) {
+                    aboveMe = ranked.firstOrNull { it.rank == mine.rank - 1 }
                 }
+            }
+
+            val visible = if (topEntries.isEmpty() && me != null && me.xp > 0) {
+                listOf(me)
+            } else {
+                topEntries
             }
 
             Result.success(
                 LeaderboardBundle(
-                    podium = topEntries.take(3),
-                    listRows = topEntries.drop(3),
+                    podium = visible.take(3),
+                    listRows = visible.drop(3),
                     me = me,
                     aboveMe = aboveMe
                 )
@@ -220,6 +183,26 @@ class ScoreRepository {
             Result.failure(e)
         }
     }
+
+    private suspend fun readMyEntry(
+        uid: String,
+        fieldXp: String,
+        fieldKey: String,
+        keyValue: String
+    ): RankEntry? {
+        val myDoc = runCatching {
+            db.collection(FirestoreCollections.USERS).document(uid).get().await()
+        }.getOrNull() ?: return null
+        if (!myDoc.exists()) return null
+        val myKey = myDoc.getString(fieldKey).orEmpty()
+        val myXp = xpOf(myDoc, fieldXp).toInt()
+        val rank = if (myKey == keyValue && myXp > 0) 1 else 0
+        val xp = if (myKey == keyValue) myXp else 0
+        return toEntry(uid, myDoc.data.orEmpty(), fieldXp, rank, uid).copy(xp = xp, rank = rank)
+    }
+
+    private fun xpOf(doc: DocumentSnapshot, fieldXp: String): Long =
+        (doc.get(fieldXp) as? Number)?.toLong() ?: 0L
 
     private fun toEntry(
         id: String,

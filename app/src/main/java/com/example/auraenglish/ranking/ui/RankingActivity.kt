@@ -108,7 +108,7 @@ class RankingActivity : AppCompatActivity() {
         rankAdapter.submitList(state.listRows)
 
         val me = state.me
-        if (me == null || me.rank <= 0 && me.xp <= 0) {
+        if (me == null || (me.rank <= 0 && me.xp <= 0)) {
             tvStickyRank.text = "—"
             tvStickyName.text = me?.name ?: "Bạn"
             if (me != null) {
@@ -122,7 +122,7 @@ class RankingActivity : AppCompatActivity() {
             return@with
         }
         val above = state.aboveMe
-        tvStickyRank.text = me.rank.toString()
+        tvStickyRank.text = if (me.rank > 0) me.rank.toString() else "—"
         RankAvatarHelper.bind(
             tvStickyAvatar,
             me.copy(avatarColorRes = android.R.color.white),
