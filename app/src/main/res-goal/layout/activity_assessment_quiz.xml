@@ -149,6 +149,47 @@
                             android:textSize="13sp" />
                     </LinearLayout>
 
+                    <!-- Listening Audio Player (Only visible for listening questions) -->
+                    <LinearLayout
+                        android:id="@+id/layoutListeningAudio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_goal_reading_box"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="12dp"
+                        android:visibility="gone">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPlayAudio"
+                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:backgroundTint="@color/goal_primary"
+                            android:fontFamily="@font/be_vietnam_pro_bold"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="16dp"
+                            android:text="Nghe audio"
+                            android:textAllCaps="false"
+                            android:textColor="@color/white"
+                            android:textSize="13sp"
+                            app:cornerRadius="20dp" />
+
+                        <TextView
+                            android:id="@+id/tvAudioStatus"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/be_vietnam_pro_medium"
+                            android:text="Bấm để nghe đoạn hội thoại"
+                            android:textColor="@color/goal_text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
                     <!-- Question Prompt -->
                     <TextView
                         android:id="@+id/tvQuizQuestionPrompt"
