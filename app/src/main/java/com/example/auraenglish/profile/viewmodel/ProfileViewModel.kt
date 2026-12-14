@@ -99,12 +99,15 @@ class ProfileViewModel(
                 )
 
                 val cleanName = fullName.trim()
-                val updated = (_userProfile.value ?: UserProfileUiModel()).copy(
+                val cleanGoal = learningGoal.trim()
+                val current = _userProfile.value ?: UserProfileUiModel()
+                val updated = current.copy(
                     fullName = cleanName,
                     initials = ProfileRepository.buildInitials(cleanName),
                     phone = phone.replace(" ", "").trim(),
-                    learningGoal = learningGoal.trim(),
-                    avatarUriString = uploadedAvatarUrl ?: _userProfile.value?.avatarUriString
+                    learningGoal = cleanGoal,
+                    routeSummary = "$cleanGoal (${current.cefrCode})",
+                    avatarUriString = uploadedAvatarUrl ?: current.avatarUriString
                 )
                 ProfileSessionStore.currentProfile = updated
                 _userProfile.value = updated

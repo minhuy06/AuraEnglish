@@ -12,9 +12,9 @@ import com.example.auraenglish.R
 import com.example.auraenglish.auth.utils.AuthNavigator
 import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.core.session.SessionManager
-import com.example.auraenglish.dashboard.ui.DashboardCategoryActivity
 import com.example.auraenglish.dashboard.ui.DashboardStoreActivity
 import com.example.auraenglish.databinding.ActivityProfileSettingsBinding
+import com.example.auraenglish.goal.ui.GoalSelectionActivity
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
 import com.example.auraenglish.practice.utils.gone
@@ -78,6 +78,8 @@ class ProfileSettingsActivity : AppCompatActivity() {
         tvProfileLevelBadge.text = profile.levelBadge
         tvProfileEmail.text = profile.email
         tvProfileStreakXp.text = profile.streakXpSummary
+        badgeRoute.text = profile.cefrCode
+        tvRouteSub.text = profile.routeSummary
 
         val avatarSource = profile.avatarUriString
         if (!avatarSource.isNullOrBlank()) {
@@ -117,7 +119,10 @@ class ProfileSettingsActivity : AppCompatActivity() {
         }
 
         rowCurrentRoute.setOnClickDebounced {
-            startActivity(Intent(this@ProfileSettingsActivity, DashboardCategoryActivity::class.java))
+            startActivity(
+                Intent(this@ProfileSettingsActivity, GoalSelectionActivity::class.java)
+                    .putExtra(GoalSelectionActivity.EXTRA_FROM_PROFILE, true)
+            )
         }
 
         rowPurchasedExams.setOnClickDebounced {

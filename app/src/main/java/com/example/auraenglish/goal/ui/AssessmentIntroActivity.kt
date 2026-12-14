@@ -15,9 +15,14 @@ import kotlinx.coroutines.launch
 
 class AssessmentIntroActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_FROM_PROFILE = "extra_from_profile"
+    }
+
     private lateinit var binding: ActivityAssessmentIntroBinding
     private val goalRepository = GoalRepository()
     private lateinit var sessionManager: SessionManager
+    private var isFromProfile: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,6 +32,7 @@ class AssessmentIntroActivity : AppCompatActivity() {
         applyAuthInsets(binding.rootAssessmentIntro)
 
         sessionManager = SessionManager(this)
+        isFromProfile = intent.getBooleanExtra(EXTRA_FROM_PROFILE, false)
         setupListeners()
     }
 
@@ -38,6 +44,10 @@ class AssessmentIntroActivity : AppCompatActivity() {
         }
 
         tvIntroSkip.setOnClickListener {
+            if (isFromProfile) {
+                finish()
+                return@setOnClickListener
+            }
             tvIntroSkip.isEnabled = false
             lifecycleScope.launch {
                 goalRepository.markOnboardingCompleted(sessionManager, "A1")
