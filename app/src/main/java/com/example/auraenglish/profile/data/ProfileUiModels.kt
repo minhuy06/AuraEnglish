@@ -2,6 +2,7 @@ package com.example.auraenglish.profile.data
 
 data class UserProfileUiModel(
     val fullName: String = "Duy Hưng",
+    val username: String = "",
     val initials: String = "DH",
     val cefrCode: String = "B1",
     val levelBadge: String = "B1 • Trung cấp",
