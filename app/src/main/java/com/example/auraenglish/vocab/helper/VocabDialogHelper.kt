@@ -14,10 +14,18 @@ import com.example.auraenglish.practice.utils.gone
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.visible
 import com.example.auraenglish.vocab.data.CustomTopicUiModel
-import com.example.auraenglish.vocab.data.VocabSessionStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 object VocabDialogHelper {
+
+    private const val AUTO_TRANSLATE_DEBOUNCE_MS = 600L
 
     fun showCreateTopicDialog(
         activity: Activity,
@@ -55,7 +63,8 @@ object VocabDialogHelper {
     fun showAddWordDialog(
         activity: Activity,
         defaultTopic: CustomTopicUiModel,
-        onCreateNewTopic: (String) -> CustomTopicUiModel,
+        availableTopicsProvider: () -> List<CustomTopicUiModel>,
+        onCreateNewTopic: (name: String, onCreated: (CustomTopicUiModel) -> Unit) -> Unit,
         onSaveWord: (topicId: String, word: String, meaning: String, phonetic: String, posTag: String) -> Unit
     ) {
         val binding = DialogVocabAddWordBinding.inflate(LayoutInflater.from(activity))
@@ -66,13 +75,21 @@ object VocabDialogHelper {
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
         var selectedTopic = defaultTopic
-        var selectedPosTag = "(n) Danh từ"
+        var selectedPosTag = VocabLookupHelper.POS_NOUN
+        var userSelectedPos = false
+        var lastAutoMeaning = ""
+        var lastAutoPhonetic = ""
+        var isProgrammaticEdit = false
+
+        val dialogScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        var lookupJob: Job? = null
+        val originalMeaningHint = activity.getString(R.string.vocab_word_meaning_hint)
 
         val posChips = listOf(
-            binding.chipPosNoun to "(n) Danh từ",
-            binding.chipPosVerb to "(v) Động từ",
-            binding.chipPosAdj to "(adj) Tính từ",
-            binding.chipPosAdv to "(adv) Trạng từ"
+            binding.chipPosNoun to VocabLookupHelper.POS_NOUN,
+            binding.chipPosVerb to VocabLookupHelper.POS_VERB,
+            binding.chipPosAdj to VocabLookupHelper.POS_ADJ,
+            binding.chipPosAdv to VocabLookupHelper.POS_ADV
         )
 
         fun updatePosSelection(activeChip: TextView) {
@@ -90,21 +107,137 @@ object VocabDialogHelper {
             }
         }
 
+        fun setTextProgrammatically(editText: android.widget.EditText, value: String) {
+            isProgrammaticEdit = true
+            editText.setText(value)
+            if (editText.hasFocus()) {
+                editText.setSelection(value.length)
+            }
+            isProgrammaticEdit = false
+        }
+
+        fun triggerLookup(rawWord: String, forceOverwrite: Boolean, delayMs: Long) {
+            lookupJob?.cancel()
+            val clean = VocabLookupHelper.normalizeWord(rawWord)
+            if (!VocabLookupHelper.shouldLookup(clean)) {
+                binding.etVocabMeaning.hint = originalMeaningHint
+                binding.tvAutoTranslateStatus.text = activity.getString(R.string.vocab_auto_translate_action)
+                if (clean.isBlank()) {
+                    if (lastAutoMeaning.isNotBlank() &&
+                        binding.etVocabMeaning.text?.toString()?.trim() == lastAutoMeaning
+                    ) {
+                        setTextProgrammatically(binding.etVocabMeaning, "")
+                        lastAutoMeaning = ""
+                    }
+                    if (lastAutoPhonetic.isNotBlank() &&
+                        binding.etVocabPhonetic.text?.toString()?.trim() == lastAutoPhonetic
+                    ) {
+                        setTextProgrammatically(binding.etVocabPhonetic, "")
+                        lastAutoPhonetic = ""
+                    }
+                }
+                return
+            }
+
+            lookupJob = dialogScope.launch {
+                if (delayMs > 0L) delay(delayMs)
+                if (!dialog.isShowing || activity.isFinishing) return@launch
+                val currentWord = VocabLookupHelper.normalizeWord(
+                    binding.etVocabEnglish.text?.toString().orEmpty()
+                )
+                if (!currentWord.equals(clean, ignoreCase = true)) return@launch
+
+                binding.tvAutoTranslateStatus.text = activity.getString(R.string.vocab_auto_translating_status)
+                if (binding.etVocabMeaning.text.isNullOrBlank()) {
+                    binding.etVocabMeaning.hint = activity.getString(R.string.vocab_auto_translating_hint)
+                }
+
+                val result = VocabLookupHelper.lookup(clean)
+                if (!dialog.isShowing || activity.isFinishing) return@launch
+                val latestWord = VocabLookupHelper.normalizeWord(
+                    binding.etVocabEnglish.text?.toString().orEmpty()
+                )
+                if (!latestWord.equals(clean, ignoreCase = true)) return@launch
+
+                binding.etVocabMeaning.hint = originalMeaningHint
+
+                val currentMeaning = binding.etVocabMeaning.text?.toString()?.trim().orEmpty()
+                if (result.meaningVi.isNotBlank() &&
+                    (forceOverwrite || currentMeaning.isBlank() || currentMeaning == lastAutoMeaning)
+                ) {
+                    setTextProgrammatically(binding.etVocabMeaning, result.meaningVi)
+                    lastAutoMeaning = result.meaningVi
+                    binding.tvAddWordError.gone()
+                }
+
+                val currentPhonetic = binding.etVocabPhonetic.text?.toString()?.trim().orEmpty()
+                if (result.phonetic.isNotBlank() &&
+                    (forceOverwrite || currentPhonetic.isBlank() || currentPhonetic == lastAutoPhonetic)
+                ) {
+                    setTextProgrammatically(binding.etVocabPhonetic, result.phonetic)
+                    lastAutoPhonetic = result.phonetic
+                }
+
+                if (result.posTag != null && (forceOverwrite || !userSelectedPos)) {
+                    posChips.firstOrNull { it.second == result.posTag }?.let { (chip, tag) ->
+                        selectedPosTag = tag
+                        updatePosSelection(chip)
+                    }
+                }
+
+                binding.tvAutoTranslateStatus.text = if (result.hasAnyData) {
+                    activity.getString(R.string.vocab_auto_translated_status)
+                } else {
+                    activity.getString(R.string.vocab_auto_translate_not_found)
+                }
+            }
+        }
+
+        dialog.setOnDismissListener { dialogScope.cancel() }
+
         with(binding) {
             tvSelectedTopicDropdown.text = selectedTopic.name
-            etVocabEnglish.doAfterTextChanged { tvAddWordError.gone() }
-            etVocabMeaning.doAfterTextChanged { tvAddWordError.gone() }
+            etVocabEnglish.doAfterTextChanged { editable ->
+                tvAddWordError.gone()
+                triggerLookup(
+                    rawWord = editable?.toString().orEmpty(),
+                    forceOverwrite = false,
+                    delayMs = AUTO_TRANSLATE_DEBOUNCE_MS
+                )
+            }
+            etVocabMeaning.doAfterTextChanged {
+                tvAddWordError.gone()
+                if (!isProgrammaticEdit) {
+                    lastAutoMeaning = ""
+                }
+            }
+            etVocabPhonetic.doAfterTextChanged {
+                if (!isProgrammaticEdit) {
+                    lastAutoPhonetic = ""
+                }
+            }
+            tvAutoTranslateStatus.setOnClickDebounced {
+                val word = etVocabEnglish.text?.toString().orEmpty()
+                if (VocabLookupHelper.shouldLookup(word)) {
+                    triggerLookup(rawWord = word, forceOverwrite = true, delayMs = 0L)
+                } else {
+                    tvAddWordError.text = activity.getString(R.string.vocab_err_word_empty)
+                    tvAddWordError.visible()
+                    etVocabEnglish.requestFocus()
+                }
+            }
             btnCloseAddWord.setOnClickListener { dialog.dismiss() }
 
             posChips.forEach { (chip, posTag) ->
                 chip.setOnClickListener {
+                    userSelectedPos = true
                     selectedPosTag = posTag
                     updatePosSelection(chip)
                 }
             }
 
             tvSelectedTopicDropdown.setOnClickListener {
-                val topics = VocabSessionStore.getTopics()
+                val topics = availableTopicsProvider().ifEmpty { listOf(selectedTopic) }
                 val names = topics.map { it.name }.toTypedArray()
                 MaterialAlertDialogBuilder(activity)
                     .setItems(names) { _, which ->
@@ -116,8 +249,12 @@ object VocabDialogHelper {
 
             btnInlineCreateTopic.setOnClickDebounced {
                 showCreateTopicDialog(activity) { newTopicName ->
-                    selectedTopic = onCreateNewTopic(newTopicName)
-                    tvSelectedTopicDropdown.text = selectedTopic.name
+                    onCreateNewTopic(newTopicName) { created ->
+                        if (dialog.isShowing && !activity.isFinishing) {
+                            selectedTopic = created
+                            tvSelectedTopicDropdown.text = created.name
+                        }
+                    }
                 }
             }
 

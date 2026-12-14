@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
+import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.databinding.ActivityCustomTopicListBinding
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
@@ -22,6 +23,7 @@ import com.example.auraenglish.vocab.adapter.CustomTopicAdapter
 import com.example.auraenglish.vocab.data.CustomTopicUiModel
 import com.example.auraenglish.vocab.helper.VocabDialogHelper
 import com.example.auraenglish.vocab.viewmodel.VocabViewModel
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 class CustomTopicListActivity : AppCompatActivity() {
 
@@ -76,6 +78,27 @@ class CustomTopicListActivity : AppCompatActivity() {
             topicAdapter.submitList(list)
             binding.tvEmptyTopics.visibleIf(list.isEmpty())
         }
+
+        viewModel.loadState.observe(this) { state ->
+            if (state is UiState.Error) {
+                showToast(state.message)
+                viewModel.resetLoadState()
+            }
+        }
+
+        viewModel.actionState.observe(this) { state ->
+            when (state) {
+                is UiState.Success -> {
+                    showToast(state.data)
+                    viewModel.resetActionState()
+                }
+                is UiState.Error -> {
+                    showToast(state.message)
+                    viewModel.resetActionState()
+                }
+                UiState.Idle, UiState.Loading -> Unit
+            }
+        }
     }
 
     private fun setupListeners() = with(binding) {
@@ -86,7 +109,6 @@ class CustomTopicListActivity : AppCompatActivity() {
         btnCreateNewTopic.setOnClickDebounced {
             VocabDialogHelper.showCreateTopicDialog(this@CustomTopicListActivity) { name ->
                 viewModel.createTopic(name)
-                showToast(getString(R.string.vocab_toast_topic_created, name))
             }
         }
     }
@@ -104,8 +126,7 @@ class CustomTopicListActivity : AppCompatActivity() {
                         true
                     }
                     2 -> {
-                        viewModel.deleteTopic(topic.id)
-                        showToast(getString(R.string.vocab_toast_topic_deleted, topic.name))
+                        confirmDeleteTopic(topic)
                         true
                     }
                     else -> false
@@ -113,5 +134,16 @@ class CustomTopicListActivity : AppCompatActivity() {
             }
             show()
         }
+    }
+
+    private fun confirmDeleteTopic(topic: CustomTopicUiModel) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.vocab_menu_delete_topic)
+            .setMessage("Bạn có chắc chắn muốn xóa chủ đề \"${topic.name}\" và toàn bộ từ vựng bên trong?")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xóa") { _, _ ->
+                viewModel.deleteTopic(topic.id, topic.name)
+            }
+            .show()
     }
 }

@@ -28,6 +28,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.auraenglish.R
 import com.example.auraenglish.admin.data.AdminExamShopRepository
 import com.example.auraenglish.admin.data.ExamQuestionItem
+import com.example.auraenglish.admin.data.ExamSkillType
 import com.example.auraenglish.admin.data.SubExamItem
 import com.example.auraenglish.core.media.CloudinaryUploader
 import com.example.auraenglish.databinding.ActivityAdminExamDetailBinding
@@ -210,19 +211,73 @@ class AdminExamDetailActivity : AppCompatActivity() {
     }
 
     private fun showCreateSubExamDialog() {
+        val density = resources.displayMetrics.density
+        val pad = (16 * density).toInt()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 8)
+            setPadding(pad, (12 * density).toInt(), pad, (4 * density).toInt())
         }
         val etTitle = EditText(this).apply {
             hint = "VD: Đề thi TOEIC số 01"
         }
+        var selectedSkill = ExamSkillType.FULL
         val etDuration = EditText(this).apply {
-            hint = "Thời gian làm bài (phút, mặc định 120)"
+            hint = "Thời gian làm bài (phút)"
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
-            setText("120")
+            setText(selectedSkill.defaultDurationMinutes().toString())
+            setPadding(paddingLeft, (8 * density).toInt(), paddingRight, paddingBottom)
         }
+        val skillLabel = TextView(this).apply {
+            text = getString(R.string.admin_sub_exam_skill_label)
+            setTextColor(ContextCompat.getColor(this@AdminExamDetailActivity, R.color.admin_text_muted))
+            textSize = 12f
+            setPadding(0, (12 * density).toInt(), 0, (6 * density).toInt())
+        }
+        val skillRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val skillOptions = listOf(
+            ExamSkillType.FULL to getString(R.string.admin_skill_full),
+            ExamSkillType.LISTENING to getString(R.string.admin_skill_listening_only),
+            ExamSkillType.READING to getString(R.string.admin_skill_reading_only)
+        )
+        val skillChips = mutableListOf<TextView>()
+        fun paintSkillChips() {
+            skillChips.forEachIndexed { index, chip ->
+                val active = skillOptions[index].first == selectedSkill
+                chip.setBackgroundResource(R.drawable.bg_admin_type_option)
+                chip.isSelected = active
+                chip.setTextColor(
+                    ContextCompat.getColor(
+                        this,
+                        if (active) R.color.admin_primary else R.color.admin_text_muted
+                    )
+                )
+                chip.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
+        }
+        skillOptions.forEachIndexed { index, (skill, label) ->
+            val chip = TextView(this).apply {
+                text = label
+                gravity = android.view.Gravity.CENTER
+                textSize = 12f
+                setPadding((8 * density).toInt(), (10 * density).toInt(), (8 * density).toInt(), (10 * density).toInt())
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (index > 0) marginStart = (6 * density).toInt()
+                }
+                setOnClickListener {
+                    selectedSkill = skill
+                    etDuration.setText(skill.defaultDurationMinutes().toString())
+                    paintSkillChips()
+                }
+            }
+            skillChips += chip
+            skillRow.addView(chip)
+        }
+        paintSkillChips()
         container.addView(etTitle)
+        container.addView(skillLabel)
+        container.addView(skillRow)
         container.addView(etDuration)
 
         AlertDialog.Builder(this)
@@ -235,12 +290,14 @@ class AdminExamDetailActivity : AppCompatActivity() {
                     Toast.makeText(this, "Vui lòng nhập tên đề", Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
-                val duration = etDuration.text?.toString()?.trim()?.toIntOrNull() ?: 120
+                val duration = etDuration.text?.toString()?.trim()?.toIntOrNull()
+                    ?: selectedSkill.defaultDurationMinutes()
                 lifecycleScope.launch {
-                    val res = repository.createSubExam(setId, title, duration)
+                    val res = repository.createSubExam(setId, title, duration, selectedSkill)
                     Toast.makeText(
                         this@AdminExamDetailActivity,
-                        if (res.isSuccess) "Đã tạo \"$title\"" else (res.exceptionOrNull()?.message ?: "Lỗi tạo đề"),
+                        if (res.isSuccess) "Đã tạo \"$title\" (${selectedSkill.label})"
+                        else (res.exceptionOrNull()?.message ?: "Lỗi tạo đề"),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -405,7 +462,8 @@ class AdminExamDetailActivity : AppCompatActivity() {
             fun bind(item: SubExamItem) {
                 val selected = item.id == selectedId
                 b.tvSubExamTitle.text = item.title
-                b.tvSubExamMeta.text = "${item.questionCount} câu hỏi • ${item.durationMinutes} phút"
+                b.tvSubExamMeta.text =
+                    "${item.skillType.label} • ${item.questionCount} câu hỏi • ${item.durationMinutes} phút"
                 b.cardSubExam.strokeColor = ContextCompat.getColor(
                     b.root.context,
                     if (selected) R.color.admin_primary else R.color.admin_border

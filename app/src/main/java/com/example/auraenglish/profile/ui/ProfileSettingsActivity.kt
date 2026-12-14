@@ -9,7 +9,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.bumptech.glide.Glide
 import com.example.auraenglish.R
-import com.example.auraenglish.auth.ui.WelcomeActivity
+import com.example.auraenglish.auth.utils.AuthNavigator
 import com.example.auraenglish.core.model.UiState
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.dashboard.ui.DashboardCategoryActivity
@@ -142,11 +142,7 @@ class ProfileSettingsActivity : AppCompatActivity() {
             ProfileLogoutDialogHelper.showLogoutConfirmDialog(this@ProfileSettingsActivity) {
                 viewModel.logout(SessionManager(this@ProfileSettingsActivity))
                 showToast(R.string.profile_toast_logged_out)
-                startActivity(
-                    Intent(this@ProfileSettingsActivity, WelcomeActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                )
-                finish()
+                AuthNavigator.logoutAndNavigateToWelcome(this@ProfileSettingsActivity)
             }
         }
     }

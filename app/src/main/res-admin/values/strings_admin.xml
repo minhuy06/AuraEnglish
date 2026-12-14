@@ -24,11 +24,11 @@
     <string name="admin_nav_exams">Bộ đề</string>
     <string name="admin_nav_students">Học viên</string>
 
-    <string name="admin_action_manage_exams">Quản lý %1$d đề</string>
-    <string name="admin_action_manage_questions">Quản lý câu hỏi</string>
-    <string name="admin_action_edit_price">Sửa giá / TT</string>
+    <string name="admin_action_manage_exams">Quản lý (%1$d đề)</string>
+    <string name="admin_action_manage_questions">Quản lý đề</string>
+    <string name="admin_action_edit_price">Sửa giá</string>
     <string name="admin_action_stop_selling">Ngừng bán</string>
-    <string name="admin_action_questions_explain">Câu hỏi &amp; Giải thích</string>
+    <string name="admin_action_questions_explain">Quản lý đề</string>
     <string name="admin_action_edit">Chỉnh sửa</string>
     <string name="admin_action_delete">Xóa đề</string>
     <string name="admin_badge_free">Miễn phí</string>
@@ -55,6 +55,11 @@
 
     <string name="type_paid_shop">Cửa hàng (Trả phí)</string>
     <string name="type_free">Đề miễn phí</string>
+
+    <string name="admin_sub_exam_skill_label">Dạng đề (kỹ năng)</string>
+    <string name="admin_skill_full">Full (L+R)</string>
+    <string name="admin_skill_listening_only">Listening</string>
+    <string name="admin_skill_reading_only">Reading</string>
 
     <string name="action_create">Tạo bộ đề</string>
     <string name="action_confirm_stop">Ngừng bán</string>

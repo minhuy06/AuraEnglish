@@ -28,10 +28,10 @@ def _load_local_env() -> None:
 
 _load_local_env()
 
-CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "al075m83")
+CLOUD_NAME = os.environ.get("CLOUDINARY_CLOUD_NAME", "vh1bkmoi")
 API_KEY = os.environ.get("CLOUDINARY_API_KEY", "").strip()
 API_SECRET = os.environ.get("CLOUDINARY_API_SECRET", "").strip()
-UNSIGNED_PRESET = os.environ.get("CLOUDINARY_UPLOAD_PRESET", "abcdef")
+UNSIGNED_PRESET = os.environ.get("CLOUDINARY_UPLOAD_PRESET", "auraenglish_image")
 
 SETS = [
     {

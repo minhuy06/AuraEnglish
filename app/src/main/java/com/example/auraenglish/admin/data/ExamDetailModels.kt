@@ -2,12 +2,50 @@ package com.example.auraenglish.admin.data
 
 import com.google.firebase.Timestamp
 
+/** Dạng đề theo kỹ năng — quyết định phần điểm Listening/Reading trên màn kết quả. */
+enum class ExamSkillType(val value: String, val label: String) {
+    FULL("FULL", "Full (L+R)"),
+    LISTENING("LISTENING", "Listening"),
+    READING("READING", "Reading");
+
+    fun showsListening(): Boolean = this == FULL || this == LISTENING
+    fun showsReading(): Boolean = this == FULL || this == READING
+
+    fun includesPart(part: Int): Boolean = when (this) {
+        FULL -> part in 1..7
+        LISTENING -> part in 1..4
+        READING -> part in 5..7
+    }
+
+    fun defaultDurationMinutes(): Int = when (this) {
+        FULL -> 120
+        LISTENING -> 45
+        READING -> 75
+    }
+
+    companion object {
+        fun fromValue(raw: String?): ExamSkillType =
+            entries.firstOrNull { it.value.equals(raw, ignoreCase = true) } ?: FULL
+
+        fun inferFromParts(parts: Iterable<Int>): ExamSkillType {
+            val hasListening = parts.any { it in 1..4 }
+            val hasReading = parts.any { it in 5..7 }
+            return when {
+                hasListening && !hasReading -> LISTENING
+                hasReading && !hasListening -> READING
+                else -> FULL
+            }
+        }
+    }
+}
+
 // 1 Đề thi con nằm trong Bộ đề (`toeic_exams/{setId}/exams/{subExamId}`)
 data class SubExamItem(
     val id: String = "",
     val title: String = "",
     val durationMinutes: Int = 120,
     val questionCount: Int = 0,
+    val skillType: ExamSkillType = ExamSkillType.FULL,
     val createdAt: Long = 0L
 ) {
     companion object {
@@ -17,6 +55,7 @@ data class SubExamItem(
                 title = data["title"] as? String ?: "",
                 durationMinutes = (data["durationMinutes"] as? Number)?.toInt() ?: 120,
                 questionCount = (data["questionCount"] as? Number)?.toInt() ?: 0,
+                skillType = ExamSkillType.fromValue(data["skillType"] as? String),
                 createdAt = (data["createdAt"] as? Timestamp)?.toDate()?.time ?: 0L
             )
         }

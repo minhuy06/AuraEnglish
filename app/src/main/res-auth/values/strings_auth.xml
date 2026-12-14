@@ -33,17 +33,22 @@
     <string name="auth_login_link">Đăng nhập</string>
 
     <string name="auth_verify_title">Xác minh email</string>
-    <string name="auth_verify_subtitle">Nhập mã 6 số đã gửi tới email của bạn.</string>
-    <string name="auth_verify_button">Xác minh tài khoản</string>
-    <string name="auth_resend_link">Gửi lại mã</string>
+    <string name="auth_verify_subtitle">Mở hộp thư và bấm vào link xác nhận chúng tôi vừa gửi.</string>
+    <string name="auth_verify_button">Tôi đã xác minh email</string>
+    <string name="auth_resend_link">Gửi lại email</string>
+    <string name="auth_verify_link_label">Kiểm tra hộp thư đến</string>
+    <string name="auth_verify_link_sent_fmt">Chúng tôi đã gửi link xác nhận tới %1$s. Hãy bấm vào link trong email rồi quay lại ứng dụng.</string>
+    <string name="auth_verify_not_yet">Email chưa được xác nhận. Vui lòng bấm vào link trong hộp thư rồi thử lại.</string>
+    <string name="auth_verify_success">Xác minh email thành công!</string>
+    <string name="auth_email_resent">Đã gửi lại email xác minh</string>
     <string name="auth_code_label">Mã xác nhận</string>
     <string name="auth_code_sent_fmt">Mã đã được gửi tới %1$s</string>
-    <string name="auth_resend_countdown_fmt">Gửi lại mã sau 00:%1$02d</string>
-    <string name="auth_resend_ready">Bạn chưa nhận được mã?</string>
+    <string name="auth_resend_countdown_fmt">Gửi lại sau 00:%1$02d</string>
+    <string name="auth_resend_ready">Bạn chưa nhận được email?</string>
 
     <string name="auth_forgot_title">Quên mật khẩu?</string>
-    <string name="auth_forgot_subtitle">Nhập email đã đăng ký, chúng tôi sẽ gửi mã xác nhận.</string>
-    <string name="auth_send_code_button">Gửi mã xác nhận</string>
+    <string name="auth_forgot_subtitle">Nhập email đã đăng ký, chúng tôi sẽ gửi link đặt lại mật khẩu.</string>
+    <string name="auth_send_code_button">Gửi email đặt lại mật khẩu</string>
     <string name="auth_back_login">Quay lại đăng nhập</string>
 
     <string name="auth_reset_code_title">Nhập mã xác nhận</string>
@@ -57,8 +62,9 @@
     <string name="auth_new_password_hint">Nhập mật khẩu mới</string>
     <string name="auth_set_password_button">Đặt lại mật khẩu</string>
 
-    <string name="auth_success_title">Đặt lại thành công</string>
-    <string name="auth_success_subtitle">Mật khẩu của bạn đã được cập nhật. Hãy đăng nhập để tiếp tục.</string>
+    <string name="auth_success_title">Đã gửi email đặt lại mật khẩu</string>
+    <string name="auth_success_subtitle">Vui lòng mở hộp thư và bấm vào link để tạo mật khẩu mới, sau đó quay lại đăng nhập.</string>
+    <string name="auth_success_subtitle_fmt">Chúng tôi đã gửi link đặt lại mật khẩu tới %1$s. Hãy mở hộp thư để đổi mật khẩu rồi đăng nhập lại.</string>
     <string name="auth_login_now">Đăng nhập ngay</string>
 
     <string name="auth_error_name_required">Vui lòng nhập họ và tên</string>

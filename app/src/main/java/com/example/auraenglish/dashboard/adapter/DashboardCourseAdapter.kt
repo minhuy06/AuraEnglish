@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.example.auraenglish.R
+import com.example.auraenglish.dashboard.data.CourseFilter
 import com.example.auraenglish.dashboard.data.DashCourse
 import com.example.auraenglish.databinding.ItemDashboardCourseBinding
 
@@ -19,7 +20,11 @@ class DashboardCourseAdapter(
 
     object Diff : DiffUtil.ItemCallback<DashCourse>() {
         override fun areItemsTheSame(oldItem: DashCourse, newItem: DashCourse) =
-            oldItem.id == newItem.id && oldItem.title == newItem.title
+            if (oldItem.id.isNotBlank() && newItem.id.isNotBlank()) {
+                oldItem.id == newItem.id
+            } else {
+                oldItem.title == newItem.title
+            }
 
         override fun areContentsTheSame(oldItem: DashCourse, newItem: DashCourse) =
             oldItem == newItem
@@ -43,15 +48,21 @@ class DashboardCourseAdapter(
             root.setOnClickListener { onCourseClick(item) }
             val ctx = root.context
             tvTitle.text = item.title
-            tvMeta.text = ctx.getString(
-                R.string.dash_course_level_meta,
-                item.cefrLevel,
-                item.topics,
-                item.lessons
-            )
+            tvMeta.text = when {
+                item.topics > 0 && item.cefrLevel.isNotBlank() ->
+                    ctx.getString(R.string.dash_course_level_meta, item.cefrLevel, item.topics, item.lessons)
+                item.topics > 0 ->
+                    ctx.getString(R.string.dash_meta_topics, item.topics, item.lessons)
+                item.filter == CourseFilter.VOCAB ->
+                    ctx.getString(R.string.dash_meta_words, item.total)
+                else ->
+                    ctx.getString(R.string.dash_meta_questions, item.total)
+            }
             tvProgress.text = when {
                 item.locked -> ctx.getString(R.string.dash_course_locked, item.cefrLevel)
                 item.doneLabel -> ctx.getString(R.string.dash_done_fmt, item.done, item.total)
+                item.filter == CourseFilter.VOCAB && item.topics == 0 ->
+                    ctx.getString(R.string.dash_vocab_progress_fmt, item.done, item.total)
                 else -> ctx.getString(R.string.dash_progress_fmt, item.done, item.total)
             }
             accent.setBackgroundResource(item.accentRes)
@@ -66,7 +77,7 @@ class DashboardCourseAdapter(
             progressFill.post {
                 val parentW = (progressFill.parent as android.view.View).width
                 val ratio = if (item.locked) 0f else item.done / item.total.coerceAtLeast(1).toFloat()
-                val target = (parentW * ratio).toInt().coerceAtLeast(if (item.locked) 0 else 8)
+                val target = if (item.locked || item.done <= 0) 0 else (parentW * ratio).toInt().coerceAtLeast(8)
                 ValueAnimator.ofInt(0, target).apply {
                     duration = 420
                     interpolator = DecelerateInterpolator()

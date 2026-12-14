@@ -5,17 +5,12 @@
       "part": 1,
       "groupId": "p1_g1",
       "hideOptions": true,
-      "imageUrl": "https://res.cloudinary.com/al075m83/image/upload/f_auto,q_auto,w_900/v1797145624/auraenglish/exams/de_mau/pic_part1_1.png",
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145629/auraenglish/exams/de_mau/voice_part1_1.mp3",
+      "imageUrl": "https://res.cloudinary.com/vh1bkmoi/image/upload/f_auto,q_auto,w_900/v1797133746/pic_part1_1.png",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133738/voice_part1_1.mp3",
       "questions": [
         {
           "content": "",
-          "options": [
-            "A",
-            "B",
-            "C",
-            "D"
-          ],
+          "options": ["A", "B", "C", "D"],
           "answerKey": [
             "A woman is watering plants.",
             "A woman is typing on a laptop.",
@@ -32,17 +27,12 @@
       "part": 1,
       "groupId": "p1_g2",
       "hideOptions": true,
-      "imageUrl": "https://res.cloudinary.com/al075m83/image/upload/f_auto,q_auto,w_900/v1797145627/auraenglish/exams/de_mau/pic_part1_2.png",
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145633/auraenglish/exams/de_mau/voice_part1_2.mp3",
+      "imageUrl": "https://res.cloudinary.com/vh1bkmoi/image/upload/f_auto,q_auto,w_900/v1797133740/pic_part1_2.png",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133738/voice_part1_2.mp3",
       "questions": [
         {
           "content": "",
-          "options": [
-            "A",
-            "B",
-            "C",
-            "D"
-          ],
+          "options": ["A", "B", "C", "D"],
           "answerKey": [
             "People are boarding a bus.",
             "People are waiting in line.",
@@ -59,15 +49,11 @@
       "part": 2,
       "groupId": "p2_g1",
       "hideOptions": true,
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145635/auraenglish/exams/de_mau/voice_part2_1.mp3",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133739/voice_part2_1.mp3",
       "questions": [
         {
           "content": "",
-          "options": [
-            "A",
-            "B",
-            "C"
-          ],
+          "options": ["A", "B", "C"],
           "answerKey": [
             "At 3:00 P.M. in Room 4B.",
             "Yes, I met him yesterday.",
@@ -83,15 +69,11 @@
       "part": 2,
       "groupId": "p2_g2",
       "hideOptions": true,
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145637/auraenglish/exams/de_mau/voice_part2_2.mp3",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133739/voice_part2_2.mp3",
       "questions": [
         {
           "content": "",
-          "options": [
-            "A",
-            "B",
-            "C"
-          ],
+          "options": ["A", "B", "C"],
           "answerKey": [
             "I'll send the revised file tonight.",
             "The cafeteria opens at noon.",
@@ -107,15 +89,11 @@
       "part": 2,
       "groupId": "p2_g3",
       "hideOptions": true,
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145639/auraenglish/exams/de_mau/voice_part2_3.mp3",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133740/voice_part2_3.mp3",
       "questions": [
         {
           "content": "",
-          "options": [
-            "A",
-            "B",
-            "C"
-          ],
+          "options": ["A", "B", "C"],
           "answerKey": [
             "Because the printer was out of paper.",
             "Near the main entrance.",
@@ -131,27 +109,17 @@
       "part": 3,
       "groupId": "p3_g1",
       "hideOptions": false,
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145641/auraenglish/exams/de_mau/voice_part3_1.mp3",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133741/voice_part3_1.mp3",
       "questions": [
         {
           "content": "Where does the conversation most likely take place?",
-          "options": [
-            "At a hotel",
-            "At a pharmacy",
-            "At an airport",
-            "At a bank"
-          ],
+          "options": ["At a hotel", "At a pharmacy", "At an airport", "At a bank"],
           "correctIndex": 0,
           "explanation": "Người nói nhắc đến check-in và room key."
         },
         {
           "content": "What does the man request?",
-          "options": [
-            "A late checkout",
-            "An extra towel",
-            "A taxi",
-            "A receipt"
-          ],
+          "options": ["A late checkout", "An extra towel", "A taxi", "A receipt"],
           "correctIndex": 0,
           "explanation": "Người đàn ông xin trả phòng muộn (late checkout)."
         },
@@ -172,7 +140,7 @@
       "part": 3,
       "groupId": "p3_g2",
       "hideOptions": false,
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145643/auraenglish/exams/de_mau/voice_part3_2.mp3",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133741/voice_part3_2.mp3",
       "questions": [
         {
           "content": "What problem is discussed?",
@@ -187,12 +155,7 @@
         },
         {
           "content": "When is the shipment now expected?",
-          "options": [
-            "Next Monday",
-            "This afternoon",
-            "Tomorrow morning",
-            "In two weeks"
-          ],
+          "options": ["Next Monday", "This afternoon", "Tomorrow morning", "In two weeks"],
           "correctIndex": 0,
           "explanation": "Lô hàng dự kiến đến vào thứ Hai tới."
         },
@@ -213,7 +176,7 @@
       "part": 4,
       "groupId": "p4_g1",
       "hideOptions": false,
-      "audioUrl": "https://res.cloudinary.com/al075m83/video/upload/v1797145646/auraenglish/exams/de_mau/voice_part4_1.mp3",
+      "audioUrl": "https://res.cloudinary.com/vh1bkmoi/video/upload/v1797133741/voice_part4_1.mp3",
       "questions": [
         {
           "content": "What is the purpose of the announcement?",
@@ -239,12 +202,7 @@
         },
         {
           "content": "When is the new departure time?",
-          "options": [
-            "7:45 P.M.",
-            "5:00 P.M.",
-            "6:15 A.M.",
-            "9:30 P.M."
-          ],
+          "options": ["7:45 P.M.", "5:00 P.M.", "6:15 A.M.", "9:30 P.M."],
           "correctIndex": 0,
           "explanation": "Giờ khởi hành mới là 7:45 tối."
         }
@@ -257,34 +215,19 @@
       "questions": [
         {
           "content": "The marketing team will _____ the campaign results at Friday's meeting.",
-          "options": [
-            "present",
-            "presents",
-            "presenting",
-            "presented"
-          ],
+          "options": ["present", "presents", "presenting", "presented"],
           "correctIndex": 0,
           "explanation": "Sau will dùng động từ nguyên mẫu: present."
         },
         {
           "content": "Please submit your expense report _____ Friday afternoon.",
-          "options": [
-            "by",
-            "until",
-            "since",
-            "during"
-          ],
+          "options": ["by", "until", "since", "during"],
           "correctIndex": 0,
           "explanation": "'by Friday afternoon' = trước hoặc vào chiều thứ Sáu."
         },
         {
           "content": "Ms. Park is _____ for coordinating the volunteer schedule.",
-          "options": [
-            "responsible",
-            "responsibility",
-            "responsibly",
-            "respond"
-          ],
+          "options": ["responsible", "responsibility", "responsibly", "respond"],
           "correctIndex": 0,
           "explanation": "Cần tính từ 'responsible' sau động từ to be."
         }
@@ -298,12 +241,7 @@
       "questions": [
         {
           "content": "Choose the best word for blank [1].",
-          "options": [
-            "on",
-            "in",
-            "at",
-            "by"
-          ],
+          "options": ["on", "in", "at", "by"],
           "correctIndex": 0,
           "explanation": "'on + ngày/tháng' là cấu trúc đúng."
         },

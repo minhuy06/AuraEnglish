@@ -354,6 +354,7 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvSkillVocabMeta"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -403,6 +404,7 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvSkillGrammarMeta"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -460,6 +462,7 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvSkillExamMeta"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
@@ -509,6 +512,7 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvSkillListenMeta"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"

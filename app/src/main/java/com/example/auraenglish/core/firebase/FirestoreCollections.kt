@@ -6,6 +6,7 @@ object FirestoreCollections {
     const val PLACEMENT_QUESTIONS = "placement_questions"
     const val USER_ASSESSMENTS = "user_assessments"
     const val SYSTEM_STATS = "system_stats"
+    const val ADMIN_AUDIT_LOGS = "admin_audit_logs"
 
     // Minh Huy: Profile, Vocab, Grammar, Room Exam, Admin Courses
     const val CUSTOM_TOPICS = "custom_topics"

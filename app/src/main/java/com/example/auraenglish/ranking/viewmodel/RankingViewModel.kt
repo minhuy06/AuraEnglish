@@ -3,39 +3,56 @@ package com.example.auraenglish.ranking.viewmodel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.ranking.data.RankEntry
 import com.example.auraenglish.ranking.data.RankPeriod
-import com.example.auraenglish.ranking.data.RankingData
+import com.example.auraenglish.ranking.data.ScoreRepository
+import kotlinx.coroutines.launch
 
-// State UI: podium + list + sticky
 data class RankUiState(
-    val period: RankPeriod = RankPeriod.WEEK,
-    val podium: List<RankEntry> = emptyList(), // top 1–3
-    val listRows: List<RankEntry> = emptyList(), // hạng 4+
+    val period: RankPeriod = RankPeriod.DAY,
+    val podium: List<RankEntry> = emptyList(),
+    val listRows: List<RankEntry> = emptyList(),
     val me: RankEntry? = null,
-    val aboveMe: RankEntry? = null // tính gap XP
+    val aboveMe: RankEntry? = null,
+    val loading: Boolean = false
 )
 
-// Đổi period → rebuild uiState
 class RankingViewModel : ViewModel() {
 
-    private val _uiState = MutableLiveData(RankUiState())
+    private val scores = ScoreRepository()
+    private val _uiState = MutableLiveData(RankUiState(loading = true))
     val uiState: LiveData<RankUiState> = _uiState
 
     init {
-        setPeriod(RankPeriod.WEEK) // mặc định chip Tuần
+        setPeriod(RankPeriod.DAY)
     }
 
     fun setPeriod(period: RankPeriod) {
-        val entries = RankingData.entries(period)
-        val me = entries.firstOrNull { it.isCurrentUser }
-        val above = me?.let { entries.firstOrNull { r -> r.rank == it.rank - 1 } }
-        _uiState.value = RankUiState(
-            period = period,
-            podium = entries.take(3),
-            listRows = entries.drop(3),
-            me = me,
-            aboveMe = above
-        )
+        _uiState.value = (_uiState.value ?: RankUiState()).copy(period = period, loading = true)
+        viewModelScope.launch {
+            val uid = FirebaseProvider.currentUid()
+            val result = scores.loadLeaderboard(uid, period)
+            result.onSuccess { board ->
+                _uiState.value = RankUiState(
+                    period = period,
+                    podium = board.podium,
+                    listRows = board.listRows,
+                    me = board.me,
+                    aboveMe = board.aboveMe,
+                    loading = false
+                )
+            }.onFailure {
+                // Query/index lỗi → UI trống, không hiện message kỹ thuật
+                UserFacingError.silent("ranking", it)
+                _uiState.value = RankUiState(period = period, loading = false)
+            }
+        }
+    }
+
+    fun refresh() {
+        setPeriod(_uiState.value?.period ?: RankPeriod.DAY)
     }
 }

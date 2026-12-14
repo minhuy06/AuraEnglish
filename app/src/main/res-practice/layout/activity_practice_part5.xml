@@ -49,13 +49,6 @@
                     android:textSize="15sp"
                     android:textStyle="bold"
                     tools:text="Đề thi 01" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/practice_part5_subtitle"
-                    android:textColor="@color/practice_text_secondary"
-                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout

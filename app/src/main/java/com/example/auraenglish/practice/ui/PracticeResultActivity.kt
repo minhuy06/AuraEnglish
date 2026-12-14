@@ -10,18 +10,24 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import android.widget.LinearLayout
+import androidx.core.view.isVisible
 import com.example.auraenglish.R
+import com.example.auraenglish.admin.data.ExamSkillType
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.session.SessionManager
+import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.databinding.ActivityPracticeResultBinding
 import com.example.auraenglish.databinding.ItemPracticePartBinding
 import com.example.auraenglish.practice.data.ExamAttemptReview
-import com.example.auraenglish.dashboard.data.StudyProgressRepository
 import com.example.auraenglish.practice.data.PracticeExam
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
 import com.example.auraenglish.practice.data.PracticePart
 import com.example.auraenglish.practice.data.PracticeResultSummary
 import com.example.auraenglish.practice.data.PracticeSession
+import com.example.auraenglish.ranking.data.ScoreRepository
+import com.example.auraenglish.ranking.data.ScoreRules
+import com.example.auraenglish.ranking.data.ScoreSource
 import kotlinx.coroutines.launch
 
 // Màn kết quả đề — chấm từ PracticeSession + lưu exam_attempts (kèm đáp án từng câu)
@@ -30,7 +36,7 @@ class PracticeResultActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPracticeResultBinding
     private var exam: PracticeExam? = null
     private val repository = PracticeFirestoreRepository()
-    private val studyProgress = StudyProgressRepository()
+    private val scoreRepository = ScoreRepository()
     private var submitted = false
     private var attemptId: String = ""
     private var setId: String = ""
@@ -98,7 +104,8 @@ class PracticeResultActivity : AppCompatActivity() {
                     readingTotal = review.readingTotal,
                     timeText = review.timeText,
                     partResults = PracticeSession.partsFromQuestions(review.questions)
-                        .map { it.done to it.total.coerceAtLeast(1) }
+                        .map { it.done to it.total },
+                    skillType = review.skillType
                 )
             )
             wireActions()
@@ -112,6 +119,7 @@ class PracticeResultActivity : AppCompatActivity() {
 
     private fun bindSummary(result: PracticeResultSummary) {
         PracticeSession.result = result
+        PracticeSession.skillType = result.skillType
         binding.tvScore.text = result.score.toString()
         binding.tvCorrectTotal.text = getString(
             R.string.practice_result_correct_total, result.correct, result.total
@@ -123,6 +131,7 @@ class PracticeResultActivity : AppCompatActivity() {
         binding.tvStatWrong.text = "${getString(R.string.practice_stat_wrong)}\n${result.wrong}"
         binding.tvStatSkip.text = "${getString(R.string.practice_stat_skip)}\n${result.skipped}"
 
+        applySkillScoreVisibility(result.skillType)
         val parts = PracticeSession.partsFromQuestions(PracticeSession.questions)
         val partBindings = listOf(
             binding.resultPart1, binding.resultPart2, binding.resultPart3, binding.resultPart4,
@@ -130,7 +139,27 @@ class PracticeResultActivity : AppCompatActivity() {
         )
         parts.forEachIndexed { index, part ->
             val (done, total) = result.partResults.getOrElse(index) { part.done to part.total }
-            bindPart(partBindings[index], part, done, total)
+            val show = result.skillType.includesPart(part.number) && total > 0
+            partBindings[index].root.isVisible = show
+            if (show) bindPart(partBindings[index], part, done, total)
+        }
+    }
+
+    private fun applySkillScoreVisibility(skillType: ExamSkillType) {
+        val showListening = skillType.showsListening()
+        val showReading = skillType.showsReading()
+        binding.cardListening.isVisible = showListening
+        binding.cardReading.isVisible = showReading
+        binding.scoreSkillsRow.isVisible = showListening || showReading
+
+        val gap = (6 * resources.displayMetrics.density).toInt()
+        (binding.cardListening.layoutParams as? LinearLayout.LayoutParams)?.apply {
+            marginEnd = if (showListening && showReading) gap else 0
+            binding.cardListening.layoutParams = this
+        }
+        (binding.cardReading.layoutParams as? LinearLayout.LayoutParams)?.apply {
+            marginStart = if (showListening && showReading) gap else 0
+            binding.cardReading.layoutParams = this
         }
     }
 
@@ -144,11 +173,12 @@ class PracticeResultActivity : AppCompatActivity() {
             index = "01",
             title = title,
             status = com.example.auraenglish.practice.data.ExamStatus.DONE,
-            parts = PracticeSession.partsFromQuestions(review.questions)
+            parts = PracticeSession.partsFromQuestions(review.questions),
+            skillType = review.skillType
         )
-        exam = practiceExam
+        exam = practiceExam.copy(skillType = review.skillType)
         PracticeSession.bindExam(
-            practiceExam = practiceExam,
+            practiceExam = exam!!,
             loaded = review.questions,
             examSetId = setId,
             examSubId = subExamId
@@ -223,19 +253,20 @@ class PracticeResultActivity : AppCompatActivity() {
             )
             saved.onSuccess { result ->
                 attemptId = result.attemptId
-                studyProgress.recordLessonCompleted(
+                val ref = if (resolvedSub.isBlank()) resolvedSet else "$resolvedSet:$resolvedSub"
+                scoreRepository.awardPoints(
                     uid = uid,
-                    courseId = null,
-                    lessonId = resolvedSet,
-                    studyMinutes = (PracticeSession.questions.size * 0.6).toInt().coerceAtLeast(1)
+                    source = ScoreSource.TOEIC,
+                    refId = ref,
+                    points = ScoreRules.TOEIC_EXAM
                 )
             }
             saved.onFailure {
-                Toast.makeText(
+                UserFacingError.toastIfUserAction(
                     this@PracticeResultActivity,
-                    it.message ?: "Không lưu được kết quả",
-                    Toast.LENGTH_SHORT
-                ).show()
+                    it,
+                    "Không lưu được kết quả"
+                )
             }
             repository.clearDraft(uid, resolvedSet, resolvedSub)
         }

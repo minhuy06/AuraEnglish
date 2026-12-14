@@ -2,7 +2,7 @@ package com.example.auraenglish.dashboard.data
 
 import com.example.auraenglish.R
 
-enum class CourseFilter { VOCAB, GRAMMAR, EXAM, LISTEN }
+enum class CourseFilter { ALL, VOCAB, GRAMMAR, EXAM, LISTEN }
 
 enum class StoreFilter { ALL, OWNED, NOT_OWNED }
 
@@ -74,14 +74,14 @@ object CefrLevels {
 }
 
 fun CourseFilter.toAccentRes(): Int = when (this) {
-    CourseFilter.VOCAB -> R.drawable.bg_dash_skill_vocab
+    CourseFilter.ALL, CourseFilter.VOCAB -> R.drawable.bg_dash_skill_vocab
     CourseFilter.GRAMMAR -> R.drawable.bg_dash_skill_grammar
     CourseFilter.EXAM -> R.drawable.bg_dash_skill_exam
     CourseFilter.LISTEN -> R.drawable.bg_listen_headphones
 }
 
 fun CourseFilter.toIconRes(): Int = when (this) {
-    CourseFilter.VOCAB -> R.drawable.ic_dash_vocab
+    CourseFilter.ALL, CourseFilter.VOCAB -> R.drawable.ic_dash_vocab
     CourseFilter.GRAMMAR -> R.drawable.ic_dash_grammar
     CourseFilter.EXAM -> R.drawable.ic_dash_exam
     CourseFilter.LISTEN -> R.drawable.ic_dash_listen

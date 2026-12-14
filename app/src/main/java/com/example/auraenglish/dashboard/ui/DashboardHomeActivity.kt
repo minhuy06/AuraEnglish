@@ -2,38 +2,46 @@ package com.example.auraenglish.dashboard.ui
 
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.animation.DecelerateInterpolator
-import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.R
+import com.example.auraenglish.auth.utils.AccountLockWatcher
 import com.example.auraenglish.core.firebase.FirebaseProvider
-import com.example.auraenglish.core.session.SessionManager
-import com.example.auraenglish.dashboard.data.CourseFilter
-import com.example.auraenglish.dashboard.data.DashboardHomeRepository
-import com.example.auraenglish.dashboard.data.HomeDashboardSnapshot
+import com.example.auraenglish.core.firebase.FirestoreCollections
+import com.example.auraenglish.core.progress.StudyProgress
 import com.example.auraenglish.databinding.ActivityDashboardHomeBinding
-import com.example.auraenglish.listening.ui.ListeningExamListActivity
+import com.example.auraenglish.dashboard.data.CourseFilter
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.room.ui.RoomHubActivity
+import com.google.firebase.firestore.DocumentSnapshot
 import kotlinx.coroutines.launch
-import java.util.Calendar
+import kotlinx.coroutines.tasks.await
 
-// Trang chủ học viên — streak, mục tiêu ngày, khóa đang học từ Firestore
+// Trang chủ học viên — hero, tuần, skill cards
 class DashboardHomeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDashboardHomeBinding
-    private val homeRepository = DashboardHomeRepository()
-    private var snapshot = HomeDashboardSnapshot()
+    private val accountLockWatcher by lazy { AccountLockWatcher(this) }
+
+    override fun onStart() {
+        super.onStart()
+        accountLockWatcher.start()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        accountLockWatcher.stop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,17 +56,14 @@ class DashboardHomeActivity : AppCompatActivity() {
         }
 
         PracticeNavHelper.bind(this, binding.bottomNavInclude, PracticeTab.HOME)
+        bindHeroSuggestion()
 
         binding.btnCart.setOnClickDebounced {
             startActivity(Intent(this, DashboardStoreActivity::class.java))
         }
         binding.heroInclude.btnHeroCta.setOnClickDebounced { openSuggested() }
         binding.heroInclude.heroCard.setOnClickDebounced { openSuggested() }
-        binding.continueCard.setOnClickDebounced {
-            val course = snapshot.continueCourse
-            if (course == null) openCategory()
-            else openCategory(course.filter)
-        }
+        binding.continueCard.setOnClickDebounced { openCategory() }
         binding.roomExamCard.setOnClickDebounced {
             startActivity(Intent(this, RoomHubActivity::class.java))
         }
@@ -66,106 +71,137 @@ class DashboardHomeActivity : AppCompatActivity() {
         binding.skillGrammar.setOnClickDebounced { openCategory(CourseFilter.GRAMMAR) }
         binding.skillExam.setOnClickDebounced { openCategory(CourseFilter.EXAM) }
         binding.skillListen.setOnClickDebounced {
-            startActivity(Intent(this, ListeningExamListActivity::class.java))
+            startActivity(
+                Intent(this, com.example.auraenglish.listening.ui.ListeningExamListActivity::class.java)
+            )
         }
     }
 
     override fun onResume() {
         super.onResume()
-        refreshHome()
+        loadAccountProgress()
     }
 
-    private fun refreshHome() {
-        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+    private fun loadAccountProgress() {
+        val uid = FirebaseProvider.currentUid()
+        if (uid.isNullOrBlank()) {
+            bindAccountProgress(null)
+            return
+        }
         lifecycleScope.launch {
-            runCatching { homeRepository.loadHome(uid) }
-                .onSuccess { data ->
-                    snapshot = data
-                    bindSnapshot(data)
-                }
-                .onFailure {
-                    Toast.makeText(
-                        this@DashboardHomeActivity,
-                        it.message ?: "Không tải được trang chủ",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+            val doc = runCatching {
+                FirebaseProvider.db.collection(FirestoreCollections.USERS)
+                    .document(uid)
+                    .get()
+                    .await()
+            }.getOrNull()
+            bindAccountProgress(doc?.takeIf { it.exists() })
         }
     }
 
-    private fun bindSnapshot(data: HomeDashboardSnapshot) {
-        binding.tvUserName.text = data.displayName
-        binding.tvAvatarInitials.text = data.initials
-        binding.tvDailyPercent.text = getString(R.string.dash_daily_percent, data.dailyPercent)
-        binding.goalProgress.progress = data.dailyPercent
-        binding.tvDailyProgress.text = getString(
-            R.string.dash_daily_progress,
-            data.dailyCompleted,
-            data.dailyGoal
+    private fun bindAccountProgress(doc: DocumentSnapshot?) {
+        val name = doc?.getString("fullName")?.takeIf { it.isNotBlank() }
+            ?: doc?.getString("username")?.takeIf { it.isNotBlank() }
+            ?: "Học viên"
+        binding.tvUserName.text = name
+        binding.tvAvatarInitials.text = initials(name)
+
+        val goal = (doc?.getLong("dailyLessons") ?: 5L).toInt().coerceAtLeast(1)
+        val done = StudyProgress.lessonsToday(
+            doc?.getString(StudyProgress.FIELD_STUDY_DAY_KEY).orEmpty(),
+            (doc?.getLong(StudyProgress.FIELD_STUDY_DAY_COUNT) ?: 0L).toInt()
         )
-        binding.tvStreak.text = if (data.streakDays > 0) {
-            getString(R.string.dash_streak, data.streakDays)
-        } else {
-            getString(R.string.dash_streak_zero)
-        }
-        binding.heroInclude.tvHeroSuggest.text = data.heroSuggest
+        val percent = ((done * 100) / goal).coerceIn(0, 100)
+        binding.goalProgress.progress = percent
+        binding.tvDailyPercent.text = getString(R.string.dash_daily_percent_fmt, percent)
+        binding.tvDailyProgress.text = getString(R.string.dash_daily_progress_fmt, done, goal)
 
-        val continueCourse = data.continueCourse
-        if (continueCourse == null) {
-            binding.tvContinueTitle.text = getString(R.string.dash_continue_empty_title)
-            binding.tvContinueMeta.text = getString(R.string.dash_continue_empty_meta)
+        val streak = StudyProgress.visibleStreak(
+            (doc?.getLong("streakDays") ?: 0L).toInt(),
+            doc?.getString("lastStudyDate").orEmpty()
+        )
+        binding.tvStreak.text = if (streak > 0) {
+            getString(R.string.dash_streak_fmt, streak)
         } else {
-            binding.tvContinueTitle.text = continueCourse.title
-            binding.tvContinueMeta.text = getString(
-                R.string.dash_progress_fmt,
-                continueCourse.done,
-                continueCourse.total
-            )
+            getString(R.string.dash_streak)
         }
-        binding.continueCard.isVisible = true
 
-        bindWeekStrip(data.weekStudied)
-        animateBar(binding.skillVocabProgress, data.skillProgress[CourseFilter.VOCAB] ?: 0f)
-        animateBar(binding.skillGrammarProgress, data.skillProgress[CourseFilter.GRAMMAR] ?: 0f)
-        animateBar(binding.skillExamProgress, data.skillProgress[CourseFilter.EXAM] ?: 0f)
-        animateBar(binding.skillListenProgress, data.skillProgress[CourseFilter.LISTEN] ?: 0f)
+        val xp = (doc?.getLong("totalPoints") ?: 0L).toInt()
+        binding.tvContinueMeta.text = getString(R.string.dash_continue_xp_fmt, xp)
+
+        val vocab = (doc?.getLong(StudyProgress.FIELD_PROGRESS_VOCAB) ?: 0L).toInt()
+        val grammar = (doc?.getLong(StudyProgress.FIELD_PROGRESS_GRAMMAR) ?: 0L).toInt()
+        val toeic = (doc?.getLong(StudyProgress.FIELD_PROGRESS_TOEIC) ?: 0L).toInt()
+        val listen = (doc?.getLong(StudyProgress.FIELD_PROGRESS_LISTEN) ?: 0L).toInt()
+        binding.tvSkillVocabMeta.text = getString(R.string.dash_skill_done_fmt, vocab)
+        binding.tvSkillGrammarMeta.text = getString(R.string.dash_skill_done_fmt, grammar)
+        binding.tvSkillExamMeta.text = getString(R.string.dash_skill_done_fmt, toeic)
+        binding.tvSkillListenMeta.text = getString(R.string.dash_skill_done_fmt, listen)
+        animateBar(binding.skillVocabProgress, StudyProgress.skillRatio(vocab))
+        animateBar(binding.skillGrammarProgress, StudyProgress.skillRatio(grammar))
+        animateBar(binding.skillExamProgress, StudyProgress.skillRatio(toeic))
+        animateBar(binding.skillListenProgress, StudyProgress.skillRatio(listen))
+        bindWeek(doc)
     }
 
-    private fun bindWeekStrip(studied: Set<Int>) {
-        val today = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+    private fun bindWeek(doc: DocumentSnapshot?) {
+        val today = StudyProgress.today()
+        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        val studied = (doc?.get(StudyProgress.FIELD_STUDIED_DAYS) as? List<*>)
+            .orEmpty()
+            .mapNotNull { it as? String }
+            .toSet()
         val days = listOf(
-            Calendar.MONDAY to binding.weekStrip.dayMon,
-            Calendar.TUESDAY to binding.weekStrip.dayTue,
-            Calendar.WEDNESDAY to binding.weekStrip.dayWed,
-            Calendar.THURSDAY to binding.weekStrip.dayThu,
-            Calendar.FRIDAY to binding.weekStrip.dayFri,
-            Calendar.SATURDAY to binding.weekStrip.daySat,
-            Calendar.SUNDAY to binding.weekStrip.daySun
+            binding.weekStrip.dayMon,
+            binding.weekStrip.dayTue,
+            binding.weekStrip.dayWed,
+            binding.weekStrip.dayThu,
+            binding.weekStrip.dayFri,
+            binding.weekStrip.daySat,
+            binding.weekStrip.daySun
         )
-        days.forEach { (dow, view) ->
+        days.forEachIndexed { index, view ->
+            val date = monday.plusDays(index.toLong())
+            val done = date.toString() in studied
+            val isToday = date == today
             when {
-                dow == today -> styleDay(view, R.drawable.bg_dash_week_today, R.color.dash_primary)
-                dow in studied -> styleDay(view, R.drawable.bg_dash_week_done, R.color.white)
-                else -> styleDay(view, R.drawable.bg_dash_week_idle, R.color.dash_text_secondary)
+                done -> {
+                    view.setBackgroundResource(R.drawable.bg_dash_week_done)
+                    view.setTextColor(Color.WHITE)
+                }
+                isToday -> {
+                    view.setBackgroundResource(R.drawable.bg_dash_week_today)
+                    view.setTextColor(ContextCompat.getColor(this, R.color.dash_primary))
+                }
+                else -> {
+                    view.setBackgroundResource(R.drawable.bg_dash_week_idle)
+                    view.setTextColor(ContextCompat.getColor(this, R.color.dash_text_secondary))
+                }
             }
         }
     }
 
-    private fun styleDay(view: TextView, bg: Int, color: Int) {
-        view.setBackgroundResource(bg)
-        view.setTextColor(getColor(color))
+    private fun initials(name: String): String {
+        val parts = name.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        return when {
+            parts.size >= 2 -> "${parts.first().first()}${parts.last().first()}".uppercase()
+            parts.size == 1 -> parts.first().take(2).uppercase()
+            else -> "HV"
+        }
+    }
+
+    private fun bindHeroSuggestion() {
+        binding.heroInclude.tvHeroSuggest.text = "Gợi ý: luyện đề TOEIC miễn phí trong kho đề"
     }
 
     private fun openSuggested() {
-        val course = snapshot.continueCourse
-        if (course != null) openCategory(course.filter)
-        else openCategory(CourseFilter.EXAM)
+        openCategory(CourseFilter.EXAM)
     }
 
     private fun animateBar(bar: View, ratio: Float) {
         bar.post {
             val parentW = (bar.parent as View).width
-            val target = (parentW * ratio.coerceIn(0f, 1f)).toInt().coerceAtLeast(8)
+            val target = (parentW * ratio).toInt().coerceAtLeast(0)
             ValueAnimator.ofInt(0, target).apply {
                 duration = 520
                 interpolator = DecelerateInterpolator()
@@ -178,7 +214,7 @@ class DashboardHomeActivity : AppCompatActivity() {
         }
     }
 
-    private fun openCategory(filter: CourseFilter = CourseFilter.VOCAB) {
+    private fun openCategory(filter: CourseFilter = CourseFilter.ALL) {
         startActivity(
             Intent(this, DashboardCategoryActivity::class.java)
                 .putExtra(DashboardCategoryActivity.EXTRA_FILTER, filter.name)

@@ -21,12 +21,14 @@ import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.media.ExamMediaHelper
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityListeningQuestionBinding
-import com.example.auraenglish.dashboard.data.StudyProgressRepository
 import com.example.auraenglish.listening.data.ListeningExam
 import com.example.auraenglish.listening.data.ListeningFirestoreRepository
 import com.example.auraenglish.listening.data.ListeningQuestion
 import com.example.auraenglish.listening.data.ListeningSession
 import com.example.auraenglish.practice.helper.PracticeConfirmHelper
+import com.example.auraenglish.ranking.data.ScoreRepository
+import com.example.auraenglish.ranking.data.ScoreRules
+import com.example.auraenglish.ranking.data.ScoreSource
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -41,7 +43,7 @@ class ListeningQuestionActivity : AppCompatActivity() {
     private var userSeeking = false
     private val revealedIndexes = mutableSetOf<Int>()
     private val repository = ListeningFirestoreRepository()
-    private val studyProgress = StudyProgressRepository()
+    private val scoreRepository = ScoreRepository()
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
@@ -253,11 +255,11 @@ class ListeningQuestionActivity : AppCompatActivity() {
                     totalCount = exam.questions.size
                 )
             }
-            studyProgress.recordLessonCompleted(
+            scoreRepository.awardPoints(
                 uid = uid,
-                courseId = exam.id,
-                lessonId = exam.id,
-                studyMinutes = exam.questions.size.coerceAtLeast(1)
+                source = ScoreSource.LISTENING,
+                refId = exam.id,
+                points = ScoreRules.LISTENING_LESSON
             )
             onComplete?.invoke()
         }

@@ -17,9 +17,7 @@ import java.util.concurrent.TimeUnit
 
 object CloudinaryUploader {
 
-    private const val CLOUD_NAME = "al075m83"
-    // Tạo 2 Upload preset Unsigned trên Cloudinary (Settings → Upload):
-    // auraenglish_image (ảnh) và auraenglish_audio (audio/video).
+    private const val CLOUD_NAME = "vh1bkmoi"
     private const val UPLOAD_PRESET_IMAGE = "auraenglish_image"
     private const val UPLOAD_PRESET_AUDIO = "auraenglish_audio"
 

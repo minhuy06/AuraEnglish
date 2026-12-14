@@ -1,5 +1,7 @@
 package com.example.auraenglish.practice.data
 
+import com.example.auraenglish.admin.data.ExamSkillType
+
 // Trạng thái đề / filter chip.
 enum class ExamStatus { ALL, TODO, DOING, DONE }
 
@@ -13,7 +15,8 @@ data class PracticeExam(
     var status: ExamStatus,
     var answeredCount: Int = 0,
     var score: Int = 0,
-    val parts: List<PracticePart>
+    val parts: List<PracticePart>,
+    val skillType: ExamSkillType = ExamSkillType.FULL
 )
 
 // 1 Part trong đề
@@ -66,7 +69,8 @@ data class PracticeResultSummary(
     val reading: Int = 0,
     val readingTotal: Int = 0,
     val timeText: String = "00:00",
-    val partResults: List<Pair<Int, Int>> = emptyList()
+    val partResults: List<Pair<Int, Int>> = emptyList(),
+    val skillType: ExamSkillType = ExamSkillType.FULL
 )
 
 /**
@@ -79,6 +83,7 @@ data class PracticeSubExam(
     val questionCount: Int,
     val durationMinutes: Int,
     val meta: String,
+    val skillType: ExamSkillType = ExamSkillType.FULL,
     var status: ExamStatus = ExamStatus.TODO,
     var answeredCount: Int = 0,
     var score: Int = 0
@@ -101,6 +106,7 @@ object PracticeSession {
     var activePart: Int = 5
     var result: PracticeResultSummary = PracticeResultSummary()
     var startedAtMs: Long = 0L
+    var skillType: ExamSkillType = ExamSkillType.FULL
 
     /** Toàn bộ câu theo thứ tự làm bài (không lọc theo Part). */
     fun allQuestionsInOrder(): List<PracticeQuestion> = questions.toList()
@@ -123,6 +129,7 @@ object PracticeSession {
         startedAtMs = 0L
         setId = ""
         subExamId = ""
+        skillType = ExamSkillType.FULL
     }
 
     fun bindExam(
@@ -135,9 +142,16 @@ object PracticeSession {
         currentExamId = practiceExam.id
         setId = examSetId.ifBlank { practiceExam.id }
         subExamId = examSubId
+        skillType = practiceExam.skillType
         questions = loaded.map { it.copy() }.toMutableList()
-        result = PracticeResultSummary()
+        result = PracticeResultSummary(skillType = skillType)
         if (startedAtMs == 0L) startedAtMs = System.currentTimeMillis()
+    }
+
+    fun resolveSkillType(): ExamSkillType {
+        val stored = exam?.skillType ?: skillType
+        if (stored != ExamSkillType.FULL) return stored
+        return ExamSkillType.inferFromParts(questions.map { it.part })
     }
 
     fun questionsForPart(part: Int): List<PracticeQuestion> =
@@ -194,7 +208,7 @@ object PracticeSession {
         val partResults = (1..7).map { part ->
             val qs = questionsForPart(part)
             val done = qs.count { it.isAnswered }
-            done to qs.size.coerceAtLeast(1)
+            done to qs.size
         }
         val summary = PracticeResultSummary(
             score = score,
@@ -207,7 +221,8 @@ object PracticeSession {
             reading = readingCorrect,
             readingTotal = readingQs.size,
             timeText = "%d:%02d".format(minutes, seconds),
-            partResults = partResults
+            partResults = partResults,
+            skillType = resolveSkillType()
         )
         result = summary
         return summary
