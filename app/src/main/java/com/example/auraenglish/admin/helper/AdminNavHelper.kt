@@ -11,8 +11,11 @@ import com.example.auraenglish.admin.ui.AdminCourseManageActivity
 import com.example.auraenglish.admin.ui.AdminExamShopActivity
 import com.example.auraenglish.admin.ui.AdminStatisticsActivity
 import com.example.auraenglish.admin.ui.AdminStudentManageActivity
+import com.example.auraenglish.auth.utils.AuthNavigator
 import com.example.auraenglish.databinding.IncludeAdminBottomNavBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
+import com.example.auraenglish.practice.utils.showToast
+import com.example.auraenglish.profile.helper.ProfileLogoutDialogHelper
 
 enum class AdminTab {
     STATS,
@@ -44,6 +47,12 @@ object AdminNavHelper {
         }
         nav.navStudents.setOnClickDebounced {
             open(activity, AdminTab.STUDENTS, activeTab)
+        }
+        nav.navLogout.setOnClickDebounced {
+            ProfileLogoutDialogHelper.showLogoutConfirmDialog(activity) {
+                activity.showToast(R.string.profile_toast_logged_out)
+                AuthNavigator.logoutAndNavigateToWelcome(activity)
+            }
         }
     }
 
