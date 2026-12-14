@@ -1,6 +1,7 @@
 package com.example.auraenglish.admin.helper
 
 import android.app.Activity
+import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.EditText
@@ -9,12 +10,23 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import com.example.auraenglish.R
 import com.example.auraenglish.admin.data.AdminCourseWordItem
 import com.example.auraenglish.admin.data.AdminGrammarQuestionItem
+import com.example.auraenglish.vocab.helper.VocabLookupHelper
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 object AdminCourseContentDialogHelper {
+
+    private const val AUTO_TRANSLATE_DEBOUNCE_MS = 600L
 
     private val posTags = listOf(
         "(n) Danh từ",
@@ -32,7 +44,16 @@ object AdminCourseContentDialogHelper {
     ) {
         val container = createFormContainer(activity)
         val edtWord = addInputField(activity, container, "Từ tiếng Anh *", "VD: Negotiate", editing?.word)
-        val edtMeaning = addInputField(activity, container, "Nghĩa tiếng Việt *", "VD: Đàm phán, thương lượng", editing?.meaning)
+
+        val meaningHintDefault = "VD: Đàm phán, thương lượng"
+        val (tvTranslateStatus, edtMeaning) = addInputFieldWithAction(
+            activity = activity,
+            parent = container,
+            label = "Nghĩa tiếng Việt *",
+            actionLabel = activity.getString(R.string.vocab_auto_translate_action),
+            hint = meaningHintDefault,
+            initial = editing?.meaning
+        )
         val edtPhonetic = addInputField(activity, container, "Phiên âm IPA", "VD: /nɪˈɡəʊʃieɪt/", editing?.phonetic)
         val spPosTag = addSpinnerField(
             activity,
@@ -56,6 +77,130 @@ object AdminCourseContentDialogHelper {
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Lưu", null)
             .create()
+
+        val dialogScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        var lookupJob: Job? = null
+        var lastAutoMeaning = ""
+        var lastAutoPhonetic = ""
+        var userPickedPos = editing != null
+        var isProgrammaticEdit = false
+
+        fun setTextProgrammatically(editText: EditText, value: String) {
+            isProgrammaticEdit = true
+            editText.setText(value)
+            if (editText.hasFocus()) {
+                editText.setSelection(value.length)
+            }
+            isProgrammaticEdit = false
+        }
+
+        fun triggerLookup(rawWord: String, forceOverwrite: Boolean, delayMs: Long) {
+            lookupJob?.cancel()
+            val clean = VocabLookupHelper.normalizeWord(rawWord)
+            if (!VocabLookupHelper.shouldLookup(clean)) {
+                edtMeaning.hint = meaningHintDefault
+                tvTranslateStatus.text = activity.getString(R.string.vocab_auto_translate_action)
+                if (clean.isBlank()) {
+                    if (lastAutoMeaning.isNotBlank() &&
+                        edtMeaning.text?.toString()?.trim() == lastAutoMeaning
+                    ) {
+                        setTextProgrammatically(edtMeaning, "")
+                        lastAutoMeaning = ""
+                    }
+                    if (lastAutoPhonetic.isNotBlank() &&
+                        edtPhonetic.text?.toString()?.trim() == lastAutoPhonetic
+                    ) {
+                        setTextProgrammatically(edtPhonetic, "")
+                        lastAutoPhonetic = ""
+                    }
+                }
+                return
+            }
+
+            lookupJob = dialogScope.launch {
+                if (delayMs > 0L) delay(delayMs)
+                if (!dialog.isShowing || activity.isFinishing) return@launch
+                val currentWord = VocabLookupHelper.normalizeWord(edtWord.text?.toString().orEmpty())
+                if (!currentWord.equals(clean, ignoreCase = true)) return@launch
+
+                tvTranslateStatus.text = activity.getString(R.string.vocab_auto_translating_status)
+                if (edtMeaning.text.isNullOrBlank()) {
+                    edtMeaning.hint = activity.getString(R.string.vocab_auto_translating_hint)
+                }
+
+                val result = VocabLookupHelper.lookup(clean)
+                if (!dialog.isShowing || activity.isFinishing) return@launch
+                val latestWord = VocabLookupHelper.normalizeWord(edtWord.text?.toString().orEmpty())
+                if (!latestWord.equals(clean, ignoreCase = true)) return@launch
+
+                edtMeaning.hint = meaningHintDefault
+
+                val currentMeaning = edtMeaning.text?.toString()?.trim().orEmpty()
+                if (result.meaningVi.isNotBlank() &&
+                    (forceOverwrite || currentMeaning.isBlank() || currentMeaning == lastAutoMeaning)
+                ) {
+                    setTextProgrammatically(edtMeaning, result.meaningVi)
+                    lastAutoMeaning = result.meaningVi
+                    edtMeaning.error = null
+                }
+
+                val currentPhonetic = edtPhonetic.text?.toString()?.trim().orEmpty()
+                if (result.phonetic.isNotBlank() &&
+                    (forceOverwrite || currentPhonetic.isBlank() || currentPhonetic == lastAutoPhonetic)
+                ) {
+                    setTextProgrammatically(edtPhonetic, result.phonetic)
+                    lastAutoPhonetic = result.phonetic
+                }
+
+                if (result.posTag != null && (forceOverwrite || !userPickedPos)) {
+                    val targetIdx = posTags.indexOf(result.posTag)
+                    if (targetIdx >= 0) {
+                        spPosTag.setSelection(targetIdx)
+                    }
+                }
+
+                tvTranslateStatus.text = if (result.hasAnyData) {
+                    activity.getString(R.string.vocab_auto_translated_status)
+                } else {
+                    activity.getString(R.string.vocab_auto_translate_not_found)
+                }
+            }
+        }
+
+        dialog.setOnDismissListener { dialogScope.cancel() }
+
+        edtWord.doAfterTextChanged { editable ->
+            edtWord.error = null
+            triggerLookup(
+                rawWord = editable?.toString().orEmpty(),
+                forceOverwrite = false,
+                delayMs = AUTO_TRANSLATE_DEBOUNCE_MS
+            )
+        }
+        edtMeaning.doAfterTextChanged {
+            edtMeaning.error = null
+            if (!isProgrammaticEdit) {
+                lastAutoMeaning = ""
+            }
+        }
+        edtPhonetic.doAfterTextChanged {
+            if (!isProgrammaticEdit) {
+                lastAutoPhonetic = ""
+            }
+        }
+        spPosTag.setOnTouchListener { _, _ ->
+            userPickedPos = true
+            false
+        }
+        tvTranslateStatus.setOnClickListener {
+            val word = edtWord.text?.toString().orEmpty()
+            if (VocabLookupHelper.shouldLookup(word)) {
+                triggerLookup(rawWord = word, forceOverwrite = true, delayMs = 0L)
+            } else {
+                edtWord.error = "Vui lòng nhập từ tiếng Anh"
+                edtWord.requestFocus()
+            }
+        }
 
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -231,6 +376,60 @@ object AdminCourseContentDialogHelper {
             )
         )
         return editText
+    }
+
+    private fun addInputFieldWithAction(
+        activity: Activity,
+        parent: LinearLayout,
+        label: String,
+        actionLabel: String,
+        hint: String,
+        initial: String?
+    ): Pair<TextView, EditText> {
+        val headerRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(activity, 8), 0, dp(activity, 4))
+        }
+        val tvLabel = TextView(activity).apply {
+            text = label
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(activity, R.color.admin_text_muted))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val tvAction = TextView(activity).apply {
+            text = actionLabel
+            textSize = 12f
+            setTextColor(ContextCompat.getColor(activity, R.color.vocab_primary_royal))
+            setPadding(dp(activity, 8), dp(activity, 2), 0, dp(activity, 2))
+        }
+        headerRow.addView(tvLabel)
+        headerRow.addView(tvAction)
+        parent.addView(
+            headerRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val editText = EditText(activity).apply {
+            this.hint = hint
+            setText(initial.orEmpty())
+            setBackgroundResource(R.drawable.bg_admin_input)
+            setTextColor(ContextCompat.getColor(activity, R.color.admin_text_primary))
+            setHintTextColor(ContextCompat.getColor(activity, R.color.admin_text_placeholder))
+            textSize = 14f
+            setPadding(dp(activity, 12), dp(activity, 10), dp(activity, 12), dp(activity, 10))
+        }
+        parent.addView(
+            editText,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+        return tvAction to editText
     }
 
     private fun addSpinnerField(
