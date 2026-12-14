@@ -103,7 +103,6 @@ class RegisterActivity : AppCompatActivity() {
                         Intent(this, VerifyEmailActivity::class.java)
                             .putExtra(AuthContract.EXTRA_EMAIL, state.data.email.ifBlank { pendingEmail })
                     )
-                    finish()
                 }
                 is UiState.Error -> {
                     binding.btnRegister.isEnabled = true

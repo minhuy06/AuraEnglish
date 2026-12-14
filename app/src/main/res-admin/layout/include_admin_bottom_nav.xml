@@ -109,4 +109,29 @@
             android:textColor="@color/admin_nav_inactive"
             android:textSize="11sp" />
     </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/navLogout"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <ImageView
+            android:id="@+id/ivNavLogout"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:contentDescription="@string/admin_nav_logout"
+            android:src="@drawable/ic_admin_logout" />
+
+        <TextView
+            android:id="@+id/tvNavLogout"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/admin_nav_logout"
+            android:textColor="#DC2626"
+            android:textSize="11sp" />
+    </LinearLayout>
 </LinearLayout>

@@ -23,6 +23,7 @@
     <string name="admin_nav_courses">Khóa học</string>
     <string name="admin_nav_exams">Bộ đề</string>
     <string name="admin_nav_students">Học viên</string>
+    <string name="admin_nav_logout">Đăng xuất</string>
 
     <string name="admin_action_manage_exams">Quản lý (%1$d đề)</string>
     <string name="admin_action_manage_questions">Quản lý đề</string>

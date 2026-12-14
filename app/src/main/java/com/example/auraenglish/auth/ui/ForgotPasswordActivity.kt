@@ -61,7 +61,6 @@ class ForgotPasswordActivity : AppCompatActivity() {
                         Intent(this, ResetSuccessActivity::class.java)
                             .putExtra(AuthContract.EXTRA_EMAIL, pendingEmail)
                     )
-                    finish()
                 }
                 is UiState.Error -> {
                     binding.btnSendResetCode.isEnabled = true
