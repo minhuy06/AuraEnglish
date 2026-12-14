@@ -135,29 +135,22 @@ class AdminCourseManageActivity : AppCompatActivity() {
             )
             return
         }
-        showToast("${course.title} (${course.skill.label})")
+        startActivity(
+            Intent(this, AdminCourseContentActivity::class.java)
+                .putExtra(AdminCourseContentActivity.EXTRA_COURSE_ID, course.id)
+                .putExtra(AdminCourseContentActivity.EXTRA_COURSE_TITLE, course.title)
+                .putExtra(AdminCourseContentActivity.EXTRA_COURSE_SKILL, course.skill.name)
+        )
     }
 
     private fun openEditDialog(course: AdminCourseUiModel) {
         AdminCourseDialogHelper.showCourseDialog(this, course) { title, skill, cefr, meta ->
-            viewModel.updateCourse(course.id, title, skill, cefr, meta)
-            showToast(getString(R.string.admin_toast_course_updated, title))
+            viewModel.updateCourse(course, title, skill, cefr, meta)
         }
     }
 
     private fun handleDangerAction(course: AdminCourseUiModel) {
-        if (course.isPublished) {
-            viewModel.setPublished(course.id, false)
-            showToast(getString(R.string.admin_toast_course_hidden, course.title))
-        } else {
-            viewModel.setPublished(course.id, true)
-            val message = if (course.skill == AdminCourseSkill.LISTEN) {
-                "Đã xuất bản. Học viên thấy các bài nghe đã có câu."
-            } else {
-                getString(R.string.admin_toast_course_published, course.title)
-            }
-            showToast(message)
-        }
+        viewModel.setPublished(course, !course.isPublished)
     }
 
     private fun confirmDelete(course: AdminCourseUiModel) {
@@ -167,8 +160,7 @@ class AdminCourseManageActivity : AppCompatActivity() {
             .setNegativeButton(R.string.admin_btn_cancel_course, null)
             .setPositiveButton(R.string.admin_course_action_delete) { dialog, _ ->
                 dialog.dismiss()
-                viewModel.deleteCourse(course.id)
-                showToast(getString(R.string.admin_toast_course_deleted, course.title))
+                viewModel.deleteCourse(course)
             }
             .show()
     }

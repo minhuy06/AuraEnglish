@@ -30,12 +30,8 @@ data class DashStoreItem(
 
 object DashboardSampleData {
 
-    val courses = listOf(
-        DashCourse("Tiếng anh công sở", 6, 24, 12, 24, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab),
-        DashCourse("Từ vựng thông dụng", 15, 60, 10, 48, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab),
-        DashCourse("Từ vựng giao tiếp", 12, 48, 12, 48, CourseFilter.VOCAB, R.drawable.bg_dash_skill_vocab, R.drawable.ic_dash_vocab)
-        // Ngữ pháp lấy từ Firestore (grammar_exams + grammar_attempts), Luyện nghe lấy từ Firestore (courses)
-    )
+    // Toàn bộ khóa Từ vựng, Ngữ pháp, Luyện nghe đều lấy dữ liệu thật từ Cloud Firestore
+    val courses: List<DashCourse> = emptyList()
 
     val storeItems = listOf(
         DashStoreItem("01", "Bộ đề Toeic - Nâng cao", "60 đề - Listening + Reading", owned = true),
