@@ -257,6 +257,8 @@ class AuthRepository {
                 return Result.failure(AccountLockedException())
             }
             Result.success(profile)
+        } catch (e: AccountLockedException) {
+            Result.failure(e)
         } catch (e: Exception) {
             Result.failure(Exception(FirebaseErrorMapper.toUserMessage(e, "Không thể tải thông tin tài khoản.")))
         }
