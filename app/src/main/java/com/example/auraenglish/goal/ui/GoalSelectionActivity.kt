@@ -22,10 +22,15 @@ import kotlinx.coroutines.launch
 
 class GoalSelectionActivity : AppCompatActivity() {
 
+    companion object {
+        const val EXTRA_FROM_PROFILE = "extra_from_profile"
+    }
+
     private lateinit var binding: ActivityGoalSelectionBinding
     private val goalRepository = GoalRepository()
     private lateinit var sessionManager: SessionManager
 
+    private var isFromProfile: Boolean = false
     private var selectedGoalId: String = "daily"
     private var selectedScoreIndex: Int = 1
     private var selectedDailyMinutes: Int = 15
@@ -38,9 +43,39 @@ class GoalSelectionActivity : AppCompatActivity() {
         applyAuthInsets(binding.rootGoalSelection)
 
         sessionManager = SessionManager(this)
+        isFromProfile = intent.getBooleanExtra(EXTRA_FROM_PROFILE, false)
+        setupModeUi()
         setupOptionListeners()
         setupActionButtons()
         updateSelectionUi()
+
+        if (isFromProfile) {
+            preloadCurrentGoal()
+        }
+    }
+
+    private fun setupModeUi() = with(binding) {
+        if (!isFromProfile) return@with
+        tvGoalSetupLabel.text = getString(R.string.goal_change_route_label)
+        tvGoalStep.text = getString(R.string.goal_change_route_close)
+        tvGoalStep.setOnClickListener { finish() }
+        btnGoalContinue.text = getString(R.string.goal_btn_save_route)
+        tvGoalSkip.text = getString(R.string.goal_btn_retake_assessment)
+    }
+
+    private fun preloadCurrentGoal() {
+        lifecycleScope.launch {
+            val saved = goalRepository.loadCurrentLearningGoal(sessionManager) ?: return@launch
+            selectedGoalId = saved.goalId
+            val presets = scorePresetsForGoal(saved.goalId)
+            val matchedScoreIdx = presets.indexOfFirst { it.second == saved.targetScore }
+            selectedScoreIndex = if (matchedScoreIdx >= 0) matchedScoreIdx else 1
+            selectedDailyMinutes = when (saved.dailyGoalMinutes) {
+                10, 15, 30 -> saved.dailyGoalMinutes
+                else -> 15
+            }
+            updateSelectionUi()
+        }
     }
 
     private fun setupOptionListeners() = with(binding) {
@@ -162,22 +197,58 @@ class GoalSelectionActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val result = goalRepository.saveLearningGoal(goalInput, sessionManager)
                 btnGoalContinue.isEnabled = true
-                result.onFailure {
-                    Toast.makeText(
-                        this@GoalSelectionActivity,
-                        it.message ?: "Lưu mục tiêu thất bại, tiếp tục với cấu hình tạm.",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                if (isFromProfile) {
+                    result.onSuccess {
+                        Toast.makeText(
+                            this@GoalSelectionActivity,
+                            R.string.goal_toast_route_updated,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        finish()
+                    }.onFailure {
+                        Toast.makeText(
+                            this@GoalSelectionActivity,
+                            it.message ?: "Lưu lộ trình thất bại, vui lòng thử lại.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } else {
+                    result.onFailure {
+                        Toast.makeText(
+                            this@GoalSelectionActivity,
+                            it.message ?: "Lưu mục tiêu thất bại, tiếp tục với cấu hình tạm.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    startActivity(Intent(this@GoalSelectionActivity, AssessmentIntroActivity::class.java))
                 }
-                startActivity(Intent(this@GoalSelectionActivity, AssessmentIntroActivity::class.java))
             }
         }
 
         tvGoalSkip.setOnClickListener {
+            val targetScore = scorePresetsForGoal(selectedGoalId)[selectedScoreIndex].second
             AssessmentSessionStore.selectedGoalId = selectedGoalId
-            AssessmentSessionStore.targetScore = scorePresetsForGoal(selectedGoalId)[selectedScoreIndex].second
+            AssessmentSessionStore.targetScore = targetScore
             AssessmentSessionStore.dailyGoalMinutes = selectedDailyMinutes
-            startActivity(Intent(this@GoalSelectionActivity, AssessmentIntroActivity::class.java))
+
+            if (isFromProfile) {
+                val goalInput = AssessmentGoalInput(
+                    goalId = selectedGoalId,
+                    targetScore = targetScore,
+                    dailyGoalMinutes = selectedDailyMinutes
+                )
+                tvGoalSkip.isEnabled = false
+                lifecycleScope.launch {
+                    goalRepository.saveLearningGoal(goalInput, sessionManager)
+                    tvGoalSkip.isEnabled = true
+                    startActivity(
+                        Intent(this@GoalSelectionActivity, AssessmentIntroActivity::class.java)
+                            .putExtra(AssessmentIntroActivity.EXTRA_FROM_PROFILE, true)
+                    )
+                }
+            } else {
+                startActivity(Intent(this@GoalSelectionActivity, AssessmentIntroActivity::class.java))
+            }
         }
     }
 
