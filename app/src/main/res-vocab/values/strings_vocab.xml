@@ -49,6 +49,11 @@
     <!-- Popup Thêm từ mới (khớp Figma đầy đủ nghĩa tiếng Việt) -->
     <string name="vocab_word_meaning_label">Nghĩa tiếng Việt *</string>
     <string name="vocab_word_meaning_hint">VD: lịch trình, thời gian biểu</string>
+    <string name="vocab_auto_translate_action">Tự động dịch</string>
+    <string name="vocab_auto_translating_status">Đang dịch...</string>
+    <string name="vocab_auto_translating_hint">Đang tự động dịch nghĩa...</string>
+    <string name="vocab_auto_translated_status">Đã tự dịch ✓</string>
+    <string name="vocab_auto_translate_not_found">Chưa tìm thấy • Dịch lại</string>
     <string name="vocab_err_word_empty">Vui lòng nhập từ tiếng Anh</string>
     <string name="vocab_err_meaning_empty">Vui lòng nhập nghĩa tiếng Việt</string>
     <string name="vocab_back_desc">Quay lại</string>
