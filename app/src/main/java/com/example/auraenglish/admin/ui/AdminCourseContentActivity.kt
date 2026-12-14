@@ -1,21 +1,32 @@
 package com.example.auraenglish.admin.ui
 
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.view.Window
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.R
 import com.example.auraenglish.admin.adapter.AdminCourseContentAdapter
 import com.example.auraenglish.admin.adapter.AdminCourseContentRow
+import com.example.auraenglish.admin.data.AdminCourseJsonParser
 import com.example.auraenglish.admin.data.AdminCourseSkill
 import com.example.auraenglish.admin.data.AdminCourseWordItem
 import com.example.auraenglish.admin.data.AdminGrammarQuestionItem
 import com.example.auraenglish.admin.helper.AdminCourseContentDialogHelper
 import com.example.auraenglish.admin.repository.AdminCourseRepository
 import com.example.auraenglish.databinding.ActivityAdminCourseContentBinding
+import com.example.auraenglish.databinding.DialogImportQuestionsJsonBinding
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.practice.utils.showToast
 import com.example.auraenglish.practice.utils.visibleIf
@@ -102,6 +113,10 @@ class AdminCourseContentActivity : AppCompatActivity() {
             } else {
                 openVocabDialog(editing = null)
             }
+        }
+
+        btnImportJson.setOnClickDebounced {
+            showImportJsonDialog()
         }
     }
 
@@ -237,6 +252,145 @@ class AdminCourseContentActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    private fun showImportJsonDialog() {
+        val dlgBinding = DialogImportQuestionsJsonBinding.inflate(LayoutInflater.from(this))
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(dlgBinding.root)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val isGrammar = skill == AdminCourseSkill.GRAMMAR
+        val currentCount = if (isGrammar) grammarQuestions.size else vocabWords.size
+        val displayTitle = courseTitle.ifBlank { if (isGrammar) "Khóa ngữ pháp" else "Khóa từ vựng" }
+
+        dlgBinding.tvDialogTitle.text = if (isGrammar) {
+            "Import câu hỏi ngữ pháp (JSON)"
+        } else {
+            "Import từ vựng (JSON)"
+        }
+        dlgBinding.tvExamTitle.text = if (isGrammar) {
+            "$displayTitle (hiện có $currentCount câu)"
+        } else {
+            "$displayTitle (hiện có $currentCount từ)"
+        }
+        dlgBinding.tvJsonPrompt.text = if (isGrammar) {
+            "Dán JSON danh sách câu hỏi (dạng { \"questions\": [...] } hoặc mảng [...]):"
+        } else {
+            "Dán JSON danh sách từ vựng (dạng { \"words\": [...] } hoặc mảng [...]):"
+        }
+        dlgBinding.etJsonInput.hint = if (isGrammar) {
+            "{ \"questions\": [ { \"content\": \"If I ___ time...\", \"options\": [\"have\", \"had\", \"will have\", \"am having\"], \"correctAnswer\": \"B\" } ] }"
+        } else {
+            "{ \"words\": [ { \"word\": \"Negotiate\", \"meaning\": \"Đàm phán\", \"phonetic\": \"/nɪˈɡəʊʃieɪt/\", \"posTag\": \"(v) Động từ\" } ] }"
+        }
+        dlgBinding.btnPreview.text = if (isGrammar) "Xem trước câu hỏi" else "Xem trước từ vựng"
+
+        var previewWords: List<AdminCourseWordItem>? = null
+        var previewQuestions: List<AdminGrammarQuestionItem>? = null
+
+        dlgBinding.etJsonInput.doAfterTextChanged {
+            previewWords = null
+            previewQuestions = null
+        }
+
+        fun showParseError(message: String?) {
+            previewWords = null
+            previewQuestions = null
+            dlgBinding.tvPreviewSummary.text = "Lỗi JSON: ${message ?: "Không hợp lệ"}"
+            dlgBinding.tvPreviewSummary.setTextColor(Color.parseColor("#D93025"))
+            dlgBinding.tvPreviewSummary.isVisible = true
+            dlgBinding.tvPreviewList.isVisible = false
+        }
+
+        dlgBinding.btnPreview.setOnClickListener {
+            val raw = dlgBinding.etJsonInput.text?.toString()?.trim().orEmpty()
+            if (raw.isEmpty()) {
+                showToast("Vui lòng dán JSON trước khi xem trước")
+                return@setOnClickListener
+            }
+
+            if (isGrammar) {
+                AdminCourseJsonParser.parseGrammarQuestions(raw).fold(
+                    onSuccess = { list ->
+                        previewQuestions = list
+                        dlgBinding.tvPreviewSummary.text = "Hợp lệ: ${list.size} câu hỏi ngữ pháp"
+                        dlgBinding.tvPreviewSummary.setTextColor(ContextCompat.getColor(this, R.color.admin_success))
+                        dlgBinding.tvPreviewSummary.isVisible = true
+                        dlgBinding.tvPreviewList.text = AdminCourseJsonParser.formatGrammarPreview(list)
+                        dlgBinding.tvPreviewList.isVisible = true
+                    },
+                    onFailure = { showParseError(it.message) }
+                )
+            } else {
+                AdminCourseJsonParser.parseVocabWords(raw).fold(
+                    onSuccess = { list ->
+                        previewWords = list
+                        dlgBinding.tvPreviewSummary.text = "Hợp lệ: ${list.size} từ vựng"
+                        dlgBinding.tvPreviewSummary.setTextColor(ContextCompat.getColor(this, R.color.admin_success))
+                        dlgBinding.tvPreviewSummary.isVisible = true
+                        dlgBinding.tvPreviewList.text = AdminCourseJsonParser.formatVocabPreview(list)
+                        dlgBinding.tvPreviewList.isVisible = true
+                    },
+                    onFailure = { showParseError(it.message) }
+                )
+            }
+        }
+
+        dlgBinding.btnCancel.setOnClickListener { dialog.dismiss() }
+        dlgBinding.btnConfirm.setOnClickListener {
+            val raw = dlgBinding.etJsonInput.text?.toString()?.trim().orEmpty()
+            if (isGrammar) {
+                val items = previewQuestions ?: run {
+                    if (raw.isEmpty()) {
+                        showToast("Vui lòng dán JSON trước khi import")
+                        return@setOnClickListener
+                    }
+                    AdminCourseJsonParser.parseGrammarQuestions(raw).getOrElse { err ->
+                        showParseError(err.message)
+                        return@setOnClickListener
+                    }
+                }
+                dialog.dismiss()
+                lifecycleScope.launch {
+                    val res = repository.importGrammarQuestions(courseId, items)
+                    showToast(
+                        res.fold(
+                            onSuccess = { "Đã import $it câu hỏi vào \"$displayTitle\"" },
+                            onFailure = { "Lỗi lưu Firestore: ${it.message}" }
+                        )
+                    )
+                }
+            } else {
+                val items = previewWords ?: run {
+                    if (raw.isEmpty()) {
+                        showToast("Vui lòng dán JSON trước khi import")
+                        return@setOnClickListener
+                    }
+                    AdminCourseJsonParser.parseVocabWords(raw).getOrElse { err ->
+                        showParseError(err.message)
+                        return@setOnClickListener
+                    }
+                }
+                dialog.dismiss()
+                lifecycleScope.launch {
+                    val res = repository.importCourseWords(courseId, items)
+                    showToast(
+                        res.fold(
+                            onSuccess = { "Đã import $it từ vựng vào \"$displayTitle\"" },
+                            onFailure = { "Lỗi lưu Firestore: ${it.message}" }
+                        )
+                    )
+                }
+            }
+        }
+        dialog.show()
     }
 
     companion object {

@@ -49,19 +49,39 @@
             android:text="+ Thêm mới" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvContentSummary"
+    <LinearLayout
+        android:id="@+id/rowContentActions"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="@dimen/admin_screen_padding"
         android:layout_marginTop="12dp"
-        android:text="Danh sách nội dung (0)"
-        android:textColor="@color/admin_text_primary"
-        android:textSize="13sp"
-        android:textStyle="bold"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/headerCourseContent" />
+        app:layout_constraintTop_toBottomOf="@id/headerCourseContent">
+
+        <TextView
+            android:id="@+id/tvContentSummary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Danh sách nội dung (0)"
+            android:textColor="@color/admin_text_primary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnImportJson"
+            style="@style/Widget.AuraEnglish.AdminSoftButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginStart="8dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="Import JSON"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvCourseContent"
@@ -74,7 +94,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvContentSummary" />
+        app:layout_constraintTop_toBottomOf="@id/rowContentActions" />
 
     <TextView
         android:id="@+id/tvContentEmpty"
@@ -82,13 +102,13 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingHorizontal="24dp"
-        android:text="Chưa có nội dung nào.\nBấm nút + Thêm mới ở góc trên để tạo."
+        android:text="Chưa có nội dung nào.\nBấm + Thêm mới hoặc Import JSON để tạo."
         android:textColor="@color/admin_text_secondary"
         android:textSize="14sp"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvContentSummary" />
+        app:layout_constraintTop_toBottomOf="@id/rowContentActions" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
