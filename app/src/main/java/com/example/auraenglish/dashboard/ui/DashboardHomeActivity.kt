@@ -9,23 +9,37 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.auraenglish.auth.utils.AccountLockWatcher
+import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.databinding.ActivityDashboardHomeBinding
 import com.example.auraenglish.dashboard.data.CourseFilter
+import com.example.auraenglish.goal.data.QuestionType
+import com.example.auraenglish.goal.repository.GoalRepository
+import com.example.auraenglish.listening.ui.ListeningExamListActivity
 import com.example.auraenglish.practice.helper.PracticeNavHelper
 import com.example.auraenglish.practice.helper.PracticeTab
 import com.example.auraenglish.practice.utils.setOnClickDebounced
 import com.example.auraenglish.room.ui.RoomHubActivity
+import kotlinx.coroutines.launch
 
 // Trang chủ học viên — hero, tuần, skill cards
 class DashboardHomeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDashboardHomeBinding
     private val accountLockWatcher by lazy { AccountLockWatcher(this) }
+    private val goalRepository = GoalRepository()
+    private var suggestedSkill: QuestionType? = null
 
     override fun onStart() {
         super.onStart()
         accountLockWatcher.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadPersonalizedSuggestion()
     }
 
     override fun onStop() {
@@ -69,11 +83,41 @@ class DashboardHomeActivity : AppCompatActivity() {
     }
 
     private fun bindHeroSuggestion() {
-        binding.heroInclude.tvHeroSuggest.text = "Gợi ý: luyện đề TOEIC miễn phí trong kho đề"
+        val cefr = SessionManager(this).getCefrLevel()
+        binding.heroInclude.tvHeroSuggest.text = if (cefr.isNotBlank()) {
+            "Trình độ $cefr · Đề xuất bài học phù hợp cho bạn"
+        } else {
+            "Gợi ý: luyện đề TOEIC miễn phí trong kho đề"
+        }
+    }
+
+    private fun loadPersonalizedSuggestion() {
+        val session = SessionManager(this)
+        val uid = FirebaseProvider.currentUid() ?: session.getUid() ?: return
+        lifecycleScope.launch {
+            goalRepository.fetchLatestAssessment(uid).onSuccess { summary ->
+                if (summary != null) {
+                    session.saveCefrLevel(summary.cefrCode)
+                    val topLesson = summary.recommendedLessons.firstOrNull()
+                    suggestedSkill = topLesson?.skill
+                    binding.heroInclude.tvHeroSuggest.text = if (topLesson != null) {
+                        "Trình độ ${summary.cefrCode} · Đề xuất: ${topLesson.title}"
+                    } else {
+                        "Trình độ ${summary.cefrCode} · ${summary.recommendedRoadmap}"
+                    }
+                }
+            }
+        }
     }
 
     private fun openSuggested() {
-        openCategory(CourseFilter.EXAM)
+        when (suggestedSkill) {
+            QuestionType.LISTENING -> startActivity(Intent(this, ListeningExamListActivity::class.java))
+            QuestionType.VOCAB -> openCategory(CourseFilter.VOCAB)
+            QuestionType.GRAMMAR -> openCategory(CourseFilter.GRAMMAR)
+            QuestionType.READING -> openCategory(CourseFilter.EXAM)
+            null -> openCategory(CourseFilter.EXAM)
+        }
     }
 
     private fun animateSkillBars() {

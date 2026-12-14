@@ -32,6 +32,7 @@ import com.example.auraenglish.listening.ui.ListeningExamListActivity
 import com.example.auraenglish.listening.ui.ListeningQuestionActivity
 import com.example.auraenglish.practice.adapter.PracticeExamAdapter
 import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.recommendation.CefrRecommendationHelper
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.practice.data.PracticeExam
 import com.example.auraenglish.practice.data.PracticeFirestoreRepository
@@ -215,7 +216,8 @@ class DashboardCategoryActivity : AppCompatActivity() {
                         accentRes = R.drawable.bg_dash_skill_vocab,
                         iconRes = R.drawable.ic_dash_vocab,
                         doneLabel = false,
-                        id = summary.id
+                        id = summary.id,
+                        cefrLevel = summary.cefrLevel
                     )
                 }
                 if (filter == CourseFilter.ALL || filter == CourseFilter.VOCAB) {
@@ -240,7 +242,8 @@ class DashboardCategoryActivity : AppCompatActivity() {
                         accentRes = R.drawable.bg_dash_skill_grammar,
                         iconRes = R.drawable.ic_dash_grammar,
                         doneLabel = true,
-                        id = summary.id
+                        id = summary.id,
+                        cefrLevel = summary.level
                     )
                 }
                 if (filter == CourseFilter.ALL || filter == CourseFilter.GRAMMAR) {
@@ -301,6 +304,7 @@ class DashboardCategoryActivity : AppCompatActivity() {
         val showExams = filter == CourseFilter.ALL || filter == CourseFilter.EXAM
         val showListen = filter == CourseFilter.ALL || filter == CourseFilter.LISTEN
 
+        val userCefr = SessionManager(this).getCefrLevel()
         val courses = if (showCourses) {
             val realVocab = if (filter == CourseFilter.ALL || filter == CourseFilter.VOCAB) {
                 vocabCourses.filter { item ->
@@ -316,13 +320,13 @@ class DashboardCategoryActivity : AppCompatActivity() {
             } else {
                 emptyList()
             }
-            realVocab + realGrammar
+            CefrRecommendationHelper.filterAndSort(realVocab + realGrammar, userCefr) { it.cefrLevel }
         } else {
             emptyList()
         }
         val exams = if (showExams) filteredExams() else emptyList()
         val lessons = if (showListen) {
-            filteredListen()
+            CefrRecommendationHelper.filterAndSort(filteredListen(), userCefr) { it.cefrLevel }
         } else {
             emptyList()
         }

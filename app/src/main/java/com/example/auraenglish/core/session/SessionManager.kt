@@ -22,6 +22,7 @@ class SessionManager(context: Context) {
             .putString(KEY_EMAIL, profile.email)
             .putString(KEY_FULL_NAME, profile.fullName)
             .putString(KEY_ROLE, profile.role)
+            .putString(KEY_CEFR_LEVEL, profile.cefrLevel)
             .putBoolean(KEY_ONBOARDING_COMPLETED, profile.onboardingCompleted)
             .apply()
     }
@@ -31,9 +32,14 @@ class SessionManager(context: Context) {
     fun getEmail(): String = prefs.getString(KEY_EMAIL, "").orEmpty()
     fun getFullName(): String = prefs.getString(KEY_FULL_NAME, "").orEmpty()
     fun getRole(): String = prefs.getString(KEY_ROLE, ROLE_USER).orEmpty()
+    fun getCefrLevel(): String = prefs.getString(KEY_CEFR_LEVEL, "").orEmpty()
     fun isOnboardingCompleted(): Boolean = prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
     fun isLoggedIn(): Boolean = !getUid().isNullOrBlank()
     fun isAdmin(): Boolean = getRole().equals(ROLE_ADMIN, ignoreCase = true)
+
+    fun saveCefrLevel(cefrLevel: String) {
+        prefs.edit().putString(KEY_CEFR_LEVEL, cefrLevel).apply()
+    }
 
     fun setOnboardingCompleted(completed: Boolean) {
         prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETED, completed).apply()
@@ -50,6 +56,7 @@ class SessionManager(context: Context) {
         private const val KEY_EMAIL = "email"
         private const val KEY_FULL_NAME = "full_name"
         private const val KEY_ROLE = "role"
+        private const val KEY_CEFR_LEVEL = "cefr_level"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val ROLE_USER = "USER"
         const val ROLE_ADMIN = "ADMIN"

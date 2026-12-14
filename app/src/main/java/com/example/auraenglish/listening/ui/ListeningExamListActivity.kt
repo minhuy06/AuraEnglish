@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.auraenglish.core.firebase.FirebaseProvider
+import com.example.auraenglish.core.recommendation.CefrRecommendationHelper
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.core.ui.UserFacingError
 import com.example.auraenglish.databinding.ActivityListeningExamListBinding
@@ -68,12 +69,15 @@ class ListeningExamListActivity : AppCompatActivity() {
     }
 
     private fun observeExams() {
-        val uid = FirebaseProvider.currentUid() ?: SessionManager(this).getUid()
+        val session = SessionManager(this)
+        val uid = FirebaseProvider.currentUid() ?: session.getUid()
+        val userCefr = session.getCefrLevel()
         listener = repository.observeListeningExams(
             uid = uid,
             onUpdate = { exams ->
-                adapter.submitList(exams.toList())
-                binding.tvEmpty.isVisible = exams.isEmpty()
+                val recommended = CefrRecommendationHelper.filterAndSort(exams, userCefr) { it.cefrLevel }
+                adapter.submitList(recommended.toList())
+                binding.tvEmpty.isVisible = recommended.isEmpty()
             },
             onError = { err ->
                 UserFacingError.silent("listening_list", err)

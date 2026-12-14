@@ -16,7 +16,8 @@ data class DashCourse(
     val accentRes: Int,
     val iconRes: Int,
     val doneLabel: Boolean = false,
-    val id: String = ""
+    val id: String = "",
+    val cefrLevel: String = ""
 )
 
 data class DashStoreItem(
