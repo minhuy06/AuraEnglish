@@ -1,5 +1,6 @@
 package com.example.auraenglish.auth.utils
 
+import android.content.Intent
 import android.view.View
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
@@ -7,6 +8,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import com.example.auraenglish.R
+import com.example.auraenglish.auth.ui.WelcomeActivity
 import com.example.auraenglish.auth.validator.AuthValidationError
 import com.example.auraenglish.databinding.IncludeAuthHeaderBinding
 import com.google.android.material.textfield.TextInputEditText
@@ -34,7 +36,15 @@ fun IncludeAuthHeaderBinding.bind(
     tvAuthLogo.text = logo
     tvAuthHeaderTitle.setText(titleRes)
     tvAuthHeaderSubtitle.setText(subtitleRes)
-    btnAuthBack.setOnClickListener { activity.finish() }
+    btnAuthBack.setOnClickListener {
+        if (activity.isTaskRoot && activity !is WelcomeActivity) {
+            activity.startActivity(
+                Intent(activity, WelcomeActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
+        }
+        activity.finish()
+    }
 }
 
 fun TextInputEditText.inputValue(): String = text?.toString().orEmpty()

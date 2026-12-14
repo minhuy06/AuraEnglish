@@ -25,6 +25,9 @@ class ResetSuccessActivity : AppCompatActivity() {
             binding.tvResetSuccessSubtitle.text = getString(R.string.auth_success_subtitle_fmt, email)
         }
 
+        binding.btnResetSuccessBack.setOnClickListener { finish() }
+        binding.tvChangeResetEmail.setOnClickDebounced { finish() }
+
         binding.btnLoginNow.setOnClickDebounced {
             startActivity(
                 Intent(this, LoginActivity::class.java)

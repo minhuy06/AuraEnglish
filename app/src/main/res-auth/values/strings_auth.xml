@@ -66,6 +66,7 @@
     <string name="auth_success_subtitle">Vui lòng mở hộp thư và bấm vào link để tạo mật khẩu mới, sau đó quay lại đăng nhập.</string>
     <string name="auth_success_subtitle_fmt">Chúng tôi đã gửi link đặt lại mật khẩu tới %1$s. Hãy mở hộp thư để đổi mật khẩu rồi đăng nhập lại.</string>
     <string name="auth_login_now">Đăng nhập ngay</string>
+    <string name="auth_reset_change_email">Nhập nhầm email? Quay lại sửa</string>
 
     <string name="auth_error_name_required">Vui lòng nhập họ và tên</string>
     <string name="auth_error_email_required">Vui lòng nhập email</string>

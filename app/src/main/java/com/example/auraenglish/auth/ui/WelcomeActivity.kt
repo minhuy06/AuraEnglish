@@ -57,7 +57,6 @@ class WelcomeActivity : AppCompatActivity() {
                             Intent(this, VerifyEmailActivity::class.java)
                                 .putExtra(AuthContract.EXTRA_EMAIL, profile.email)
                         )
-                        finish()
                     } else {
                         AuthNavigator.navigateAfterAuth(this, profile)
                     }
