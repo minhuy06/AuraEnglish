@@ -49,11 +49,17 @@ class DashboardCourseAdapter(
             val ctx = root.context
             tvTitle.text = item.title
             tvMeta.text = when {
-                item.topics > 0 -> ctx.getString(R.string.dash_meta_topics, item.topics, item.lessons)
-                item.filter == CourseFilter.VOCAB -> ctx.getString(R.string.dash_meta_words, item.total)
-                else -> ctx.getString(R.string.dash_meta_questions, item.total)
+                item.topics > 0 && item.cefrLevel.isNotBlank() ->
+                    ctx.getString(R.string.dash_course_level_meta, item.cefrLevel, item.topics, item.lessons)
+                item.topics > 0 ->
+                    ctx.getString(R.string.dash_meta_topics, item.topics, item.lessons)
+                item.filter == CourseFilter.VOCAB ->
+                    ctx.getString(R.string.dash_meta_words, item.total)
+                else ->
+                    ctx.getString(R.string.dash_meta_questions, item.total)
             }
             tvProgress.text = when {
+                item.locked -> ctx.getString(R.string.dash_course_locked, item.cefrLevel)
                 item.doneLabel -> ctx.getString(R.string.dash_done_fmt, item.done, item.total)
                 item.filter == CourseFilter.VOCAB && item.topics == 0 ->
                     ctx.getString(R.string.dash_vocab_progress_fmt, item.done, item.total)
@@ -61,13 +67,17 @@ class DashboardCourseAdapter(
             }
             accent.setBackgroundResource(item.accentRes)
             ivIcon.setImageResource(item.iconRes)
-            root.alpha = 0f
+            root.alpha = if (item.locked) 0.55f else 0f
             root.translationY = 10f
-            root.animate().alpha(1f).translationY(0f).setDuration(220).start()
+            root.animate()
+                .alpha(if (item.locked) 0.55f else 1f)
+                .translationY(0f)
+                .setDuration(220)
+                .start()
             progressFill.post {
                 val parentW = (progressFill.parent as android.view.View).width
-                val ratio = item.done / item.total.coerceAtLeast(1).toFloat()
-                val target = if (item.done <= 0) 0 else (parentW * ratio).toInt().coerceAtLeast(8)
+                val ratio = if (item.locked) 0f else item.done / item.total.coerceAtLeast(1).toFloat()
+                val target = if (item.locked || item.done <= 0) 0 else (parentW * ratio).toInt().coerceAtLeast(8)
                 ValueAnimator.ofInt(0, target).apply {
                     duration = 420
                     interpolator = DecelerateInterpolator()

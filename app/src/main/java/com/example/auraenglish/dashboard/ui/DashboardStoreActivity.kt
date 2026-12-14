@@ -51,7 +51,12 @@ class DashboardStoreActivity : AppCompatActivity() {
             if (item.owned) {
                 startActivity(Intent(this, PracticeExamListActivity::class.java))
             } else {
-                Toast.makeText(this, R.string.dash_buy, Toast.LENGTH_SHORT).show()
+                startActivity(
+                    Intent(this, DashboardCheckoutActivity::class.java)
+                        .putExtra(DashboardCheckoutActivity.EXTRA_EXAM_ID, item.id)
+                        .putExtra(DashboardCheckoutActivity.EXTRA_EXAM_TITLE, item.title)
+                        .putExtra(DashboardCheckoutActivity.EXTRA_AMOUNT, item.priceAmount)
+                )
             }
         }
         binding.storeList.layoutManager = LinearLayoutManager(this)

@@ -63,6 +63,33 @@ class GoalRepository {
     }
 
     /**
+     * Tải mục tiêu học tập hiện tại từ `users/{uid}` để điền sẵn khi người dùng bấm Đổi lộ trình.
+     */
+    suspend fun loadCurrentLearningGoal(sessionManager: SessionManager? = null): AssessmentGoalInput? {
+        val uid = FirebaseProvider.currentUid() ?: sessionManager?.getUid()
+        if (uid.isNullOrBlank()) return null
+
+        return try {
+            val doc = usersCol.document(uid).get().await()
+            if (!doc.exists()) return null
+            val goalId = doc.getString("targetGoal")
+                ?.trim()
+                ?.lowercase()
+                ?.takeIf { it in listOf("daily", "toeic", "ielts", "school") }
+                ?: return null
+            val targetScore = (doc.getLong("targetScore") ?: 0L).toInt()
+            val dailyMinutes = (doc.getLong("dailyGoalMinutes") ?: 15L).toInt()
+            AssessmentGoalInput(
+                goalId = goalId,
+                targetScore = targetScore,
+                dailyGoalMinutes = dailyMinutes
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * Lưu mục tiêu học tập (lý do học, mục tiêu điểm, thời lượng mỗi ngày) vào hồ sơ `users/{uid}`.
      */
     suspend fun saveLearningGoal(
@@ -78,9 +105,18 @@ class GoalRepository {
             return Result.success(Unit)
         }
 
+        val goalLabel = when (goalInput.goalId.trim().lowercase()) {
+            "daily" -> "Giao tiếp hàng ngày"
+            "toeic" -> "Công việc / TOEIC"
+            "ielts" -> "Du học / IELTS"
+            "school" -> "Thi cử ở trường"
+            else -> "Giao tiếp hàng ngày"
+        }
+
         return try {
             val payload = hashMapOf<String, Any>(
                 "targetGoal" to goalInput.goalId,
+                "learningGoal" to goalLabel,
                 "targetScore" to goalInput.targetScore,
                 "dailyGoalMinutes" to goalInput.dailyGoalMinutes
             )

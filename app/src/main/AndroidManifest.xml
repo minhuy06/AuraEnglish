@@ -82,6 +82,10 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".dashboard.ui.DashboardCategoryActivity" android:exported="false" />
         <activity android:name=".dashboard.ui.DashboardStoreActivity" android:exported="false" />
+        <activity
+            android:name=".dashboard.ui.DashboardCheckoutActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".practice.ui.PracticeExamListActivity"
@@ -150,6 +154,9 @@
             android:name=".admin.ui.AdminExamShopActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".admin.ui.AdminPaymentOrdersActivity"
+            android:exported="false" />
         <activity
             android:name=".admin.ui.AdminExamDetailActivity"
             android:exported="false"

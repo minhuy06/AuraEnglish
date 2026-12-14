@@ -54,15 +54,33 @@
         android:textColorHint="@color/vocab_text_muted"
         android:textSize="14sp" />
 
-    <!-- Nghĩa tiếng Việt * -->
-    <TextView
+    <!-- Nghĩa tiếng Việt * + Trạng thái tự động dịch -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:fontFamily="@font/be_vietnam_pro_bold"
-        android:text="@string/vocab_word_meaning_label"
-        android:textColor="@color/vocab_text_primary"
-        android:textSize="13sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="@font/be_vietnam_pro_bold"
+            android:text="@string/vocab_word_meaning_label"
+            android:textColor="@color/vocab_text_primary"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvAutoTranslateStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/be_vietnam_pro_semibold"
+            android:paddingVertical="2dp"
+            android:text="@string/vocab_auto_translate_action"
+            android:textColor="@color/vocab_primary_royal"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <EditText
         android:id="@+id/etVocabMeaning"

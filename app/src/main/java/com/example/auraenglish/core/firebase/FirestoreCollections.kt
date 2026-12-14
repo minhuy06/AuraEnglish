@@ -26,5 +26,7 @@ object FirestoreCollections {
     const val USER_BOOKMARKS = "user_bookmarks"
     const val ORDERS = "orders"
     const val PURCHASED_EXAMS = "purchased_exams" // sub-collection trong users
+    const val DAILY_PROGRESS = "daily_progress"   // sub-collection trong users (docId = yyyy-MM-dd)
+    const val COURSE_PROGRESS = "course_progress" // sub-collection trong users
     const val SCORE_LOGS = "score_logs"
 }

@@ -2,6 +2,7 @@ package com.example.auraenglish.profile.repository
 
 import com.example.auraenglish.core.firebase.FirebaseProvider
 import com.example.auraenglish.core.firebase.FirestoreCollections
+import com.example.auraenglish.core.progress.StudyProgress
 import com.example.auraenglish.core.session.SessionManager
 import com.example.auraenglish.profile.data.LearningGoalConfigUiModel
 import com.example.auraenglish.profile.data.UserProfileUiModel
@@ -46,16 +47,29 @@ class ProfileRepository {
             ?.takeIf { it.isNotBlank() }
             ?: authUser?.email.orEmpty()
 
-        val phone = doc.getString("phone").orEmpty()
-        val learningGoal = doc.getString("learningGoal")
+        val username = doc.getString("username")
+            ?.trim()
             ?.takeIf { it.isNotBlank() }
+            ?: email.substringBefore("@").lowercase(Locale.US)
+
+        val phone = doc.getString("phone").orEmpty()
+        val targetGoal = doc.getString("targetGoal")?.trim().orEmpty()
+        val mappedGoalLabel = goalLabelFromId(targetGoal)
+        val learningGoal = mappedGoalLabel
+            ?: doc.getString("learningGoal")?.takeIf { it.isNotBlank() }
             ?: "Công việc / TOEIC"
 
         val cefrLevel = doc.getString("cefrLevel")
             ?.takeIf { it.isNotBlank() }
+            ?.trim()
+            ?.uppercase(Locale.US)
             ?: "B1"
 
-        val streakDays = (doc.getLong("streakDays") ?: 0L).toInt()
+        val storedStreak = (doc.getLong("streakDays") ?: 0L).toInt()
+        val streakDays = StudyProgress.visibleStreak(
+            storedStreak,
+            doc.getString("lastStudyDate").orEmpty()
+        )
         val totalPoints = (doc.getLong("totalPoints") ?: 0L).toInt()
         val avatarUrl = doc.getString("avatarUrl")?.takeIf { it.isNotBlank() }
 
@@ -64,11 +78,14 @@ class ProfileRepository {
 
         val profile = UserProfileUiModel(
             fullName = fullName,
+            username = username,
             initials = buildInitials(fullName),
+            cefrCode = cefrLevel,
             levelBadge = formatLevelBadge(cefrLevel),
             email = email,
             phone = phone,
             learningGoal = learningGoal,
+            routeSummary = "$learningGoal ($cefrLevel)",
             streakXpSummary = "Chuỗi $streakDays ngày • $formattedXp XP",
             avatarUriString = avatarUrl
         )
@@ -104,6 +121,9 @@ class ProfileRepository {
             "learningGoal" to cleanGoal,
             "updatedAt" to FieldValue.serverTimestamp()
         )
+        goalIdFromLabel(cleanGoal)?.let { mappedId ->
+            payload["targetGoal"] = mappedId
+        }
         authUser?.email?.takeIf { it.isNotBlank() }?.let {
             payload["email"] = it
         }
@@ -194,6 +214,25 @@ class ProfileRepository {
                 else -> "Học viên"
             }
             return "$normalized • $label"
+        }
+
+        fun goalLabelFromId(goalId: String?): String? = when (goalId?.trim()?.lowercase(Locale.US)) {
+            "daily" -> "Giao tiếp hàng ngày"
+            "toeic" -> "Công việc / TOEIC"
+            "ielts" -> "Du học / IELTS"
+            "school" -> "Thi cử ở trường"
+            else -> null
+        }
+
+        fun goalIdFromLabel(label: String?): String? {
+            val lower = label?.trim()?.lowercase(Locale.US).orEmpty()
+            return when {
+                lower.contains("giao tiếp") || lower.contains("daily") -> "daily"
+                lower.contains("toeic") || lower.contains("công việc") || lower.contains("công sở") -> "toeic"
+                lower.contains("ielts") || lower.contains("du học") -> "ielts"
+                lower.contains("trường") || lower.contains("thi cử") || lower.contains("school") -> "school"
+                else -> null
+            }
         }
     }
 }

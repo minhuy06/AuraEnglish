@@ -95,6 +95,7 @@ class PracticeFirestoreRepository {
                 .addSnapshotListener { snap, _ ->
                     ownedIds.clear()
                     snap?.documents.orEmpty().forEach { doc ->
+                        if (doc.getBoolean("verified") != true) return@forEach
                         val examId = doc.getString("examId")?.takeIf { it.isNotBlank() } ?: doc.id
                         ownedIds.add(examId)
                     }
