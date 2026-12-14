@@ -423,6 +423,48 @@ class AdminCourseRepository(context: Context) {
         }
     }
 
+    suspend fun importCourseWords(
+        courseId: String,
+        words: List<AdminCourseWordItem>
+    ): Result<Int> {
+        ensureAdmin().onFailure { return Result.failure(it) }
+        if (words.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Danh sách từ vựng cần import đang rỗng."))
+        }
+
+        return try {
+            val wordsCol = coursesCol.document(courseId).collection(FirestoreCollections.WORDS)
+            val baseSeconds = Timestamp.now().seconds
+            words.chunked(BATCH_DELETE_CHUNK_SIZE).forEachIndexed { chunkIdx, chunk ->
+                val batch = db.batch()
+                chunk.forEachIndexed { idx, item ->
+                    val ts = Timestamp(baseSeconds + (chunkIdx * BATCH_DELETE_CHUNK_SIZE) + idx, 0)
+                    val cleanWord = item.word.trim()
+                    batch.set(
+                        wordsCol.document(),
+                        mapOf(
+                            "word" to cleanWord,
+                            "phonetic" to item.phonetic.trim().ifBlank { "/.../" },
+                            "posTag" to item.posTag.trim().ifBlank { "(n) Danh từ" },
+                            "meaning" to item.meaning.trim(),
+                            "example" to item.example.trim().ifBlank { "Example sentence with \"$cleanWord\"." },
+                            "emoji" to item.emoji.trim().ifBlank { "📘" },
+                            "addedAt" to ts,
+                            "updatedAt" to ts
+                        )
+                    )
+                }
+                batch.commit().await()
+            }
+            syncVocabCourseCount(courseId)
+            Result.success(words.size)
+        } catch (e: Exception) {
+            Result.failure(
+                Exception(FirebaseErrorMapper.toUserMessage(e, "Không thể import danh sách từ vựng."))
+            )
+        }
+    }
+
     // ==================== QUẢN LÝ NỘI DUNG KHÓA NGỮ PHÁP (GRAMMAR) ====================
 
     fun observeGrammarQuestions(
@@ -539,6 +581,80 @@ class AdminCourseRepository(context: Context) {
         } catch (e: Exception) {
             Result.failure(
                 Exception(FirebaseErrorMapper.toUserMessage(e, "Không thể xóa câu hỏi ngữ pháp."))
+            )
+        }
+    }
+
+    suspend fun importGrammarQuestions(
+        courseId: String,
+        questions: List<AdminGrammarQuestionItem>
+    ): Result<Int> {
+        ensureAdmin().onFailure { return Result.failure(it) }
+        if (questions.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Danh sách câu hỏi cần import đang rỗng."))
+        }
+
+        return try {
+            val now = Timestamp.now()
+            val examRef = grammarExamsCol.document(courseId)
+            val questionsCol = examRef.collection(FirestoreCollections.QUESTIONS)
+
+            if (!examRef.get().await().exists()) {
+                val courseDoc = coursesCol.document(courseId).get().await()
+                examRef.set(
+                    mapOf(
+                        "title" to (courseDoc.getString("title") ?: "Đề ngữ pháp"),
+                        "level" to (courseDoc.getString("cefrLevel") ?: "B1"),
+                        "durationMinutes" to DEFAULT_GRAMMAR_DURATION_MINUTES,
+                        "questionCount" to 0,
+                        "isPublished" to (courseDoc.getBoolean("isPublished") == true),
+                        "createdAt" to now,
+                        "updatedAt" to now
+                    ),
+                    SetOptions.merge()
+                ).await()
+            }
+
+            val existingMaxOrder = questionsCol.get().await().documents
+                .mapNotNull { it.getLong("order")?.toInt() }
+                .maxOrNull() ?: 0
+
+            questions.chunked(BATCH_DELETE_CHUNK_SIZE).forEachIndexed { chunkIdx, chunk ->
+                val batch = db.batch()
+                chunk.forEachIndexed { idx, q ->
+                    val globalOffset = (chunkIdx * BATCH_DELETE_CHUNK_SIZE) + idx + 1
+                    val order = existingMaxOrder + globalOffset
+                    val safeCorrect = q.correctIndex.coerceIn(0, 3)
+                    val cleanRule = q.explanationRule.trim()
+                        .ifBlank { "Đáp án đúng là phương án ${'A' + safeCorrect}." }
+                    val cleanExample = q.explanationExample.trim()
+                    val combinedExplanation = if (cleanExample.isNotBlank()) {
+                        "$cleanRule\n$cleanExample"
+                    } else {
+                        cleanRule
+                    }
+                    batch.set(
+                        questionsCol.document(),
+                        mapOf(
+                            "order" to order,
+                            "content" to q.content.trim(),
+                            "options" to q.options.map { it.trim() }.take(4),
+                            "correctIndex" to safeCorrect,
+                            "explanation" to combinedExplanation,
+                            "explanationRule" to cleanRule,
+                            "explanationExample" to cleanExample,
+                            "updatedAt" to now
+                        )
+                    )
+                }
+                batch.commit().await()
+            }
+
+            syncGrammarCourseCount(courseId)
+            Result.success(questions.size)
+        } catch (e: Exception) {
+            Result.failure(
+                Exception(FirebaseErrorMapper.toUserMessage(e, "Không thể import câu hỏi ngữ pháp."))
             )
         }
     }

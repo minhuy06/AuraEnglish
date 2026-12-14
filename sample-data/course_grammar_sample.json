@@ -1,0 +1,74 @@
+{
+  "questions": [
+    {
+      "content": "If I ___ more free time, I would learn a third language.",
+      "options": ["have", "had", "will have", "am having"],
+      "correctAnswer": "B",
+      "explanationRule": "Câu điều kiện loại 2 diễn tả giả định không có thật ở hiện tại: If + S + V2/ed, S + would + V nguyên mẫu.",
+      "explanationExample": "If I had enough money, I would travel to Japan."
+    },
+    {
+      "content": "She ___ in Ho Chi Minh City since 2021.",
+      "options": ["lives", "lived", "has lived", "is living"],
+      "correctAnswer": "C",
+      "explanationRule": "Thì hiện tại hoàn thành dùng với 'since + mốc thời gian' để diễn tả hành động bắt đầu trong quá khứ và kéo dài đến hiện tại.",
+      "explanationExample": "They have worked at this company since 2019."
+    },
+    {
+      "content": "The final report ___ by the marketing team yesterday afternoon.",
+      "options": ["submitted", "was submitted", "has submitted", "is submitting"],
+      "correctAnswer": "B",
+      "explanationRule": "Câu bị động thì quá khứ đơn (có dấu hiệu 'yesterday' và 'by'): S + was/were + V3/ed.",
+      "explanationExample": "The email was sent to all employees this morning."
+    },
+    {
+      "content": "The engineer ___ designed this mobile app won the annual award.",
+      "options": ["which", "whom", "who", "whose"],
+      "correctAnswer": "C",
+      "explanationRule": "Đại từ quan hệ 'who' thay thế cho danh từ chỉ người (The engineer) làm chủ ngữ cho động từ 'designed'.",
+      "explanationExample": "The teacher who helped me is very kind."
+    },
+    {
+      "content": "We decided ___ the meeting until next Tuesday morning.",
+      "options": ["postpone", "postponing", "to postpone", "postponed"],
+      "correctAnswer": "C",
+      "explanationRule": "Động từ 'decide' luôn đi kèm động từ nguyên mẫu có 'to' (decide + to V).",
+      "explanationExample": "She decided to accept the job offer."
+    },
+    {
+      "content": "Although the traffic was heavy, we arrived at the airport ___ time.",
+      "options": ["on", "at", "by", "under"],
+      "correctAnswer": "A",
+      "explanationRule": "Cụm giới từ cố định 'on time' mang nghĩa đúng giờ (không muộn).",
+      "explanationExample": "The train always departs on time."
+    },
+    {
+      "content": "Neither the manager nor the employees ___ aware of the schedule change.",
+      "options": ["was", "is", "were", "has been"],
+      "correctAnswer": "C",
+      "explanationRule": "Với cấu trúc 'Neither A nor B', động từ chia theo chủ ngữ gần nhất (B = the employees — số nhiều → were).",
+      "explanationExample": "Neither John nor his friends were at the party."
+    },
+    {
+      "content": "This laptop is much ___ than the one I bought three years ago.",
+      "options": ["fast", "faster", "fastest", "more fast"],
+      "correctAnswer": "B",
+      "explanationRule": "So sánh hơn với tính từ ngắn (fast) và có từ nhấn mạnh 'much' + 'than': faster.",
+      "explanationExample": "This route is much shorter than the highway."
+    },
+    {
+      "content": "You ___ wear a helmet when riding a motorbike on the street.",
+      "options": ["must", "might", "could", "would"],
+      "correctAnswer": "A",
+      "explanationRule": "Động từ khuyết thiếu 'must' diễn tả quy định, nghĩa vụ bắt buộc.",
+      "explanationExample": "Passengers must fasten their seatbelts during takeoff."
+    },
+    {
+      "content": "By the time we reached the cinema, the movie ___ already.",
+      "options": ["started", "has started", "had started", "starts"],
+      "correctAnswer": "C",
+      "explanationRule": "Thì quá khứ hoàn thành (had + V3/ed) diễn tả hành động xảy ra trước một hành động khác trong quá khứ (By the time + V2/ed).",
+      "explanationExample": "By the time she arrived, the guests had left."
+    }
+  ]
+}

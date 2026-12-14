@@ -1,0 +1,84 @@
+{
+  "words": [
+    {
+      "word": "Negotiate",
+      "meaning": "Đàm phán, thương lượng",
+      "phonetic": "/nɪˈɡəʊʃieɪt/",
+      "posTag": "(v) Động từ",
+      "example": "We will negotiate the contract terms with the supplier tomorrow.",
+      "emoji": "🤝"
+    },
+    {
+      "word": "Deadline",
+      "meaning": "Hạn chót",
+      "phonetic": "/ˈdedlaɪn/",
+      "posTag": "(n) Danh từ",
+      "example": "Please submit the quarterly report before the Friday deadline.",
+      "emoji": "⏰"
+    },
+    {
+      "word": "Collaborate",
+      "meaning": "Cộng tác, phối hợp",
+      "phonetic": "/kəˈlæbəreɪt/",
+      "posTag": "(v) Động từ",
+      "example": "Our design and engineering teams collaborate closely on every release.",
+      "emoji": "👥"
+    },
+    {
+      "word": "Efficient",
+      "meaning": "Hiệu quả, có năng suất",
+      "phonetic": "/ɪˈfɪʃnt/",
+      "posTag": "(adj) Tính từ",
+      "example": "The new workflow makes processing customer requests much more efficient.",
+      "emoji": "⚡"
+    },
+    {
+      "word": "Proposal",
+      "meaning": "Bản đề xuất, kiến nghị",
+      "phonetic": "/prəˈpəʊzl/",
+      "posTag": "(n) Danh từ",
+      "example": "The board approved our budget proposal for the upcoming quarter.",
+      "emoji": "📄"
+    },
+    {
+      "word": "Schedule",
+      "meaning": "Lịch trình, lên kế hoạch",
+      "phonetic": "/ˈskedʒuːl/",
+      "posTag": "(n) Danh từ",
+      "example": "The project is currently ahead of schedule.",
+      "emoji": "📅"
+    },
+    {
+      "word": "Promptly",
+      "meaning": "Nhanh chóng, đúng giờ",
+      "phonetic": "/ˈprɒmptli/",
+      "posTag": "(adv) Trạng từ",
+      "example": "The support team responded promptly to the client's inquiry.",
+      "emoji": "🚀"
+    },
+    {
+      "word": "Revenue",
+      "meaning": "Doanh thu",
+      "phonetic": "/ˈrevənjuː/",
+      "posTag": "(n) Danh từ",
+      "example": "Annual revenue increased by twenty percent this year.",
+      "emoji": "📈"
+    },
+    {
+      "word": "Mandatory",
+      "meaning": "Bắt buộc",
+      "phonetic": "/ˈmændətəri/",
+      "posTag": "(adj) Tính từ",
+      "example": "Attendance at the safety training session is mandatory for all staff.",
+      "emoji": "📌"
+    },
+    {
+      "word": "Implement",
+      "meaning": "Triển khai, thực hiện",
+      "phonetic": "/ˈɪmplɪment/",
+      "posTag": "(v) Động từ",
+      "example": "The company plans to implement a flexible working policy next month.",
+      "emoji": "🛠️"
+    }
+  ]
+}
