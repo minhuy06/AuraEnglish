@@ -138,12 +138,23 @@ class ListeningFirestoreRepository {
                 answerText = text.ifBlank { words.joinToString(" ") }
             )
         }
+        val cefrLevel = (data["cefrLevel"] as? String ?: data["level"] as? String)
+            .orEmpty()
+            .trim()
+            .uppercase()
+        val baseMeta = data["meta"] as? String ?: "${questions.size} câu • Chép chính tả"
+        val displayMeta = if (cefrLevel.isNotBlank() && !baseMeta.contains(cefrLevel, ignoreCase = true)) {
+            "$cefrLevel · $baseMeta"
+        } else {
+            baseMeta
+        }
         return ListeningExam(
             id = id,
             index = (idx + 1).toString().padStart(2, '0'),
             title = data["title"] as? String ?: "Bài nghe ${idx + 1}",
-            meta = data["meta"] as? String ?: "${questions.size} câu • Chép chính tả",
-            questions = questions
+            meta = displayMeta,
+            questions = questions,
+            cefrLevel = cefrLevel
         )
     }
 

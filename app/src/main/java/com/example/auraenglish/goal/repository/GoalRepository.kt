@@ -207,6 +207,7 @@ class GoalRepository {
             batch.set(usersCol.document(uid), userUpdates, SetOptions.merge())
             batch.commit().await()
 
+            sessionManager.saveCefrLevel(summary.cefrCode)
             sessionManager.setOnboardingCompleted(true)
             Result.success(summary)
         } catch (e: Exception) {
@@ -224,6 +225,9 @@ class GoalRepository {
         cefrCode: String? = null
     ): Result<Unit> {
         sessionManager.setOnboardingCompleted(true)
+        if (!cefrCode.isNullOrBlank()) {
+            sessionManager.saveCefrLevel(cefrCode)
+        }
         val uid = FirebaseProvider.currentUid() ?: sessionManager.getUid()
         if (uid.isNullOrBlank()) {
             return Result.success(Unit)
@@ -328,8 +332,7 @@ class GoalRepository {
 
     private suspend fun loadCourseLessonCandidates(): List<AssessmentEvaluator.LessonCandidate> {
         return try {
-            val docs = coursesCol.get().await().documents
-            docs.mapNotNull { doc ->
+            val courseCandidates = coursesCol.get().await().documents.mapNotNull { doc ->
                 val title = doc.getString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val category = (doc.getString("category") ?: "").lowercase()
                 val skill = when {
@@ -338,7 +341,9 @@ class GoalRepository {
                     category.contains("đọc") || category.contains("read") -> QuestionType.READING
                     else -> QuestionType.VOCAB
                 }
-                val level = doc.getString("level")?.uppercase()?.takeIf { it in listOf("A1", "A2", "B1", "B2", "C1", "C2") }
+                val level = (doc.getString("cefrLevel") ?: doc.getString("level"))
+                    ?.uppercase()
+                    ?.takeIf { it in listOf("A1", "A2", "B1", "B2", "C1", "C2") }
                     ?: "B1"
                 val goalTag = when {
                     title.contains("TOEIC", ignoreCase = true) -> "toeic"
@@ -353,6 +358,27 @@ class GoalRepository {
                     goalTag = goalTag
                 )
             }
+            val listeningCandidates = db.collection(FirestoreCollections.LISTENING_EXAMS).get().await().documents
+                .mapNotNull { doc ->
+                    val title = doc.getString("title")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val level = (doc.getString("cefrLevel") ?: doc.getString("level"))
+                        ?.uppercase()
+                        ?.takeIf { it in listOf("A1", "A2", "B1", "B2", "C1", "C2") }
+                        ?: "B1"
+                    val goalTag = when {
+                        title.contains("TOEIC", ignoreCase = true) -> "toeic"
+                        title.contains("IELTS", ignoreCase = true) -> "ielts"
+                        title.contains("công sở", ignoreCase = true) || title.contains("giao tiếp", ignoreCase = true) -> "daily"
+                        else -> "general"
+                    }
+                    AssessmentEvaluator.LessonCandidate(
+                        title = title,
+                        skill = QuestionType.LISTENING,
+                        cefrLevel = level,
+                        goalTag = goalTag
+                    )
+                }
+            courseCandidates + listeningCandidates
         } catch (_: Exception) {
             emptyList()
         }

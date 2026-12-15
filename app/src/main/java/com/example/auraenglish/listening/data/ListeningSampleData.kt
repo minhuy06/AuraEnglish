@@ -10,7 +10,8 @@ data class ListeningExam(
     var status: ListenStatus = ListenStatus.TODO,
     var answeredCount: Int = 0,
     var correctCount: Int = 0,
-    val questions: List<ListeningQuestion>
+    val questions: List<ListeningQuestion>,
+    val cefrLevel: String = ""
 )
 
 data class ListeningQuestion(
